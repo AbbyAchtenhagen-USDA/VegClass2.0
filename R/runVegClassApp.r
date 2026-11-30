@@ -29,13 +29,14 @@ runVegClassApp <- function(launch.browser = TRUE, ..., launch = TRUE) {
     }
   }
 
-  app_file <- file.path(app_dir, "app.R")
+  app_file <- file.path(app_dir, "vegclass_app_main.R")
   if (!file.exists(app_file)) {
     stop(sprintf("App entry point was not found: %s", app_file))
   }
 
   app_env <- new.env(parent = globalenv())
   app_env$app_root_path <- normalizePath(app_dir, winslash = "/", mustWork = TRUE)
+  app_env$app_project_root <- normalizePath(file.path(app_dir, "..", ".."), winslash = "/", mustWork = FALSE)
   app_env$vegclass_app_autorun <- FALSE
 
   sys.source(app_file, envir = app_env)

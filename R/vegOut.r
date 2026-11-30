@@ -169,6 +169,10 @@
 #'   passed through to `customAttr()`.
 #' @param vol3DBH Minimum DBH threshold used for custom volume calculations
 #'   passed through to `customAttr()`.
+#' @param includeBaseMetrics Logical flag retained for compatibility with
+#'   `main()`. R1_OG-specific handling is enforced upstream in `main()`.
+#'   `vegOut()` always computes core base metrics for integrated region
+#'   workflows.
 #' @param InvDB Path to inventory database used by region-specific routines
 #'   (notably Region 1 and MPSG processing).
 #' @param InvStandTbl Character name of inventory stand table in `InvDB`.
@@ -215,6 +219,7 @@ vegOut <- function(data,
                    vol3DBH = vol3DBH,
                    InvDB=InvDB,
                    InvStandTbl=InvStandTbl,
+                   includeBaseMetrics = NULL,
                    customVars = customVars,
                    customOutputFns = NULL,
                    debug = F)
@@ -227,6 +232,9 @@ vegOut <- function(data,
   }
 
   region <- normalize_region_value(region)
+
+  # includeBaseMetrics behavior is enforced in main() for R1_OG routing.
+  # vegOut always computes base metrics for integrated region workflows.
 
   #Initialize output dataframe
   vegData <- data.frame(CAN_COV = NA,
@@ -244,9 +252,9 @@ vegOut <- function(data,
                         BA_WT_HT = NA,
                         QMD_TOP20 = NA)
 
-  #Check of missing columns in data
-  missing <- c(stand, species, dbh, ht, expf, crwidth, vol1, vol2, vol3) %in%
-    colnames(data)
+  # Check required columns.
+  required_cols <- c(stand, species, dbh, ht, expf, crwidth, vol1, vol2, vol3)
+  missing <- required_cols %in% colnames(data)
 
   #If there is a FALSE value in missing report message and return vegData (all
   #NA values at this point)
@@ -562,6 +570,7 @@ vegOut <- function(data,
       vegData$HSS1_5<-MPSGresults[["HSS1_5"]]
     }
   }
+
   #If we need to calculate additional custom variables
   if (!is.null(customVars)){
 

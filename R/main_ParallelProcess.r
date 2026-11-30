@@ -1,4 +1,4 @@
-################################################################################
+﻿################################################################################
 #main.R
 #
 #This script contains the main function which is used to derive vegetation
@@ -92,8 +92,9 @@
 #              FALSE (F).
 #
 #region:       Variable corresponding to USFS region number. Current valid
-#              values are 1, 2, 3, 8, or MPSG (Mountain Planning Services Group,
-#              R1-4). This variable is used to determine rule sets for
+#              values are 1, 2, 3, 8, MPSG (Mountain Planning Services Group,
+#              R1-4), or R1_OG (standalone old-growth classifier). This variable
+#              is used to determine rule sets for
 #              calculating vegetation classifications and other attributes. The
 #              value specified in this argument will be included in the file
 #              specified in the output argument.
@@ -221,7 +222,8 @@
 #              value from the stand data table for each stand. By default,
 #              this argument is set to NULL.
 #
-#              NOTE: Currently only required if the region argument is set to 1.
+#              NOTE: Currently only required if the region argument is set to 1
+#              or "R1_OG".
 #              If this argument is populated, then the below invStandTbl
 #              argument needs to be populated as well.
 #
@@ -231,8 +233,8 @@
 #              processed if the allRuns argument is set to TRUE (T). By default,
 #              this argument is set to NULL.
 #
-#              NOTE: Currently only required if the region argument is set to 1,
-#              and if the above InvDB argument is populated.
+#              NOTE: Currently only required if the region argument is set to 1
+#              or "R1_OG", and if the above InvDB argument is populated.
 #
 #customVars:   Character string corresponding to the full directory location of
 #              the CustomVars_vegClass.XLSX file with the requested custom
@@ -290,8 +292,8 @@
 #'   cycle is excluded. Default is NA (all cycles after startCycle included).
 #' @param overwriteOut Logical. If TRUE, overwrites output file if it exists. If
 #'   FALSE and file exists, stops with error. Default is FALSE.
-#' @param region USFS region number (1, 2, 3, 8, or "MPSG"). Determines rule
-#'   sets for calculations. Applies to all runs in runTitles or all runs if
+#' @param region USFS region number (1, 2, 3, 8, "MPSG", or "R1_OG").
+#'   Determines rule sets for calculations. Applies to all runs in runTitles or all runs if
 #'   allRuns is TRUE.
 #' @param MPSGcovTyp Integer. USFS region number for COVERTYPE_MPSG calculation
 #'   (1, 2, or 3). Only applies if region is "MPSG". Default is NA. NOTE:
@@ -319,6 +321,10 @@
 #'   and DEADVOL2 when addVolume is TRUE. By default, this argument is set to 5.
 #' @param vol3DBH Minimum DBH of tree records included in calculation of VOL3
 #'   and DEADVOL3 when addVolume is TRUE. By default, this argument is set to 9.
+#' @param includeBaseMetrics Logical toggle for including base stand metrics
+#'   (for example, CAN_COV, BA, TPA, QMD) in standalone `R1_OG` output.
+#'   For all other regions, base metrics are always included and this argument
+#'   is ignored. Default is TRUE.
 #'   NOTE: If both startYear and startCycle arguments do not have a value
 #'   specified (left as NA), main function will stop with an error message. One
 #'   of these arguments must be used. If non NA values are specified for both
@@ -331,7 +337,7 @@
 #'   runTitles argument, or all runs being processed if the allRuns argument is
 #'   set to TRUE (T). Used to obtain the PV_CODE value from the stand data table
 #'   for each stand. By default, this argument is set to NULL. NOTE: Currently
-#'   only required if the region argument is set to 1. If this argument is
+#'   only required if the region argument is set to 1 or "R1_OG". If this argument is
 #'   populated, then the below invStandTbl argument needs to be populated as
 #'   well.
 #' @param InvStandTbl Character string corresponding to name of the stand data
@@ -340,6 +346,8 @@
 #'   allRuns argument is set to TRUE (T). Default is NULL.
 #' @param customVars Character string with full path to CustomVars_vegClass.XLSX
 #'   file for custom variable specifications. Default is NULL.
+#' @param ProjectName Optional project name label written to R1_OG standalone
+#'   output when region is "R1_OG". Default is NULL.
 #' @param customOutputScripts Character vector of custom R script paths used to
 #'   define additional output variables. Each script should provide one or more
 #'   functions with signature `function(data, context)`. Script names without
@@ -407,10 +415,12 @@ main<- function(input = NULL,
                 vol1DBH = 0,
                 vol2DBH = 5,
                 vol3DBH = 9,
+                includeBaseMetrics = TRUE,
                 modStandID = T,
                 InvDB = NULL,
                 InvStandTbl = NULL,
                 customVars = NULL,
+                ProjectName = NULL,
                 customOutputScripts = NULL,
                 excludeAttributes = NULL,
                 removeCaseIndices = NULL,
@@ -460,7 +470,11 @@ main<- function(input = NULL,
         logical(1)
       )
       if (any(add_ext)) {
-        candidates <- c(candidates, paste0(candidates[add_ext], ".r"))
+        candidates <- c(
+          candidates,
+          paste0(candidates[add_ext], ".R"),
+          paste0(candidates[add_ext], ".r")
+        )
       }
 
       candidates <- unique(normalize_script_paths(candidates))
@@ -550,6 +564,8 @@ main<- function(input = NULL,
 
   #Set the start time of function execution
   startTime <- Sys.time()
+
+  includeBaseMetricsRequested <- isTRUE(includeBaseMetrics)
 
   ###########################################################################
   #Check function arguments
@@ -652,21 +668,33 @@ main<- function(input = NULL,
   if(!is.numeric(region) && !is.character(region))
   {
     stop(paste("Invalid value entered for the region argument.",
-               "Please enter a value of 1, 2, 3, 8, MPSG, CUSTOM, or NULL."))
+               "Please enter a value of 1, 2, 3, 8, MPSG, R1_OG, CUSTOM, or NULL."))
   }
 
   #If region is not a valid numeric value, then stop with error message
   if(is.numeric(region) && (!region %in% c(1, 2, 3, 8)))
   {
     stop(paste("Invalid region number was specified in region argument.",
-               "Please enter a value of 1, 2, 3, 8, MPSG, CUSTOM, or NULL."))
+               "Please enter a value of 1, 2, 3, 8, MPSG, R1_OG, CUSTOM, or NULL."))
   }
 
-  if(is.character(region) && !region %in% c("MPSG", "CUSTOM"))
+  if(is.character(region) && !region %in% c("MPSG", "R1_OG", "CUSTOM"))
   {
     stop(paste("Invalid value entered for the region argument.",
-               "Please enter a value of 1, 2, 3, 8, MPSG, CUSTOM, or NULL."))
+               "Please enter a value of 1, 2, 3, 8, MPSG, R1_OG, CUSTOM, or NULL."))
   }
+
+  # Package-level rule: includeBaseMetrics is configurable only for R1_OG.
+  # Other regions always include base metrics; use excludeAttributes to drop
+  # them from final outputs if desired.
+  includeBaseMetrics <- if (is.character(region) && identical(region, "R1_OG")) {
+    includeBaseMetricsRequested
+  } else {
+    TRUE
+  }
+
+  # Internal engine routing: R1_OG runs standalone; all other regions run integrated.
+  engine <- if (is.character(region) && identical(region, "R1_OG")) "standalone" else "integrated"
 
   #==========================================================================
   #Do checks on MPSGcovtyp argument
@@ -844,6 +872,262 @@ main<- function(input = NULL,
   vcat("Custom output scripts discovered:", length(custom_script_paths), "\n")
   vcat("Custom output functions discovered:", length(custom_output_fn_names), "\n")
 
+  # Dedicated route for Region 1 old-growth.
+  # Keep R1_OG out of the generic standalone/integrated processing paths.
+  is_r1_og_mode <- is.character(region) && length(region) == 1 && identical(region, "R1_OG")
+  if (identical(engine, "standalone") && is_r1_og_mode) {
+    vcat("Routing standalone processing to R1OG() for region: R1_OG\n")
+
+    if (length(custom_script_paths) > 0) {
+      for (script_path in custom_script_paths) {
+        try(sys.source(script_path, envir = .GlobalEnv), silent = TRUE)
+      }
+    }
+
+    r1_og_result <- R1OG(
+      FVSOutDB = input,
+      input = input,
+      InvDB = InvDB,
+      InvStandTbl = InvStandTbl,
+      region = region,
+      runTitles = runTitles,
+      allRuns = allRuns,
+      startYear = startYear,
+      endYear = endYear,
+      startCycle = startCycle,
+      endCycle = endCycle,
+      showProgress = show_progress,
+      includeBaseMetrics = includeBaseMetrics,
+      addHSS = addHSS,
+      addCompute = addCompute,
+      addPotFire = addPotFire,
+      addFuels = addFuels,
+      addCarbon = addCarbon,
+      addVolume = addVolume,
+      vol1DBH = vol1DBH,
+      vol2DBH = vol2DBH,
+      vol3DBH = vol3DBH,
+      customVars = customVars,
+      ProjectName = ProjectName,
+      customOutputFns = custom_output_fn_names
+    )
+
+    if (!is.null(r1_og_result) && nrow(r1_og_result) > 0 && length(excluded_attr_names) > 0) {
+      col_upper <- toupper(colnames(r1_og_result))
+      keep_cols <- !(col_upper %in% excluded_attr_names)
+      dropped_cols <- colnames(r1_og_result)[!keep_cols]
+
+      if (length(dropped_cols) > 0) {
+        r1_og_result <- r1_og_result[, keep_cols, drop = FALSE]
+        vcat("Excluded attributes from R1_OG output:", paste(dropped_cols, collapse = ", "), "\n")
+      }
+    }
+
+    if (!is.null(output) && nzchar(output)) {
+      out_dir <- dirname(output)
+      if (!dir.exists(out_dir)) dir.create(out_dir, recursive = TRUE)
+
+      ext <- tolower(tools::file_ext(output))
+      if (ext == "csv") {
+        utils::write.csv(r1_og_result, file = output, row.names = FALSE)
+      } else if (ext == "xlsx") {
+        if (!requireNamespace("writexl", quietly = TRUE)) {
+          stop("Package 'writexl' is required to write .xlsx outputs.")
+        }
+        writexl::write_xlsx(r1_og_result, path = output)
+      } else {
+        stop("Unsupported output extension. Use .csv or .xlsx")
+      }
+
+      vcat("R1_OG standalone output written to:", output, "\n")
+    }
+
+    RSQLite::dbDisconnect(con)
+    return(invisible(r1_og_result))
+  }
+
+  if (identical(engine, "standalone")) {
+    if (length(custom_script_paths) > 0) {
+      for (script_path in custom_script_paths) {
+        try(sys.source(script_path, envir = .GlobalEnv), silent = TRUE)
+      }
+    }
+
+    vcat("Routing standalone processing to engine for region:", region, "\n")
+
+    cases_all <- RSQLite::dbGetQuery(
+      con,
+      "SELECT CaseID, StandID, Stand_CN, Groups, Variant, UPPER(RunTitle) AS RUNTITLE FROM FVS_Cases"
+    )
+    cases_all <- cases_all[cases_all$RUNTITLE %in% runTitles, , drop = FALSE]
+
+    standalone_outputs <- vector("list", nrow(cases_all))
+
+    for (i in seq_len(nrow(cases_all))) {
+      caseID <- as.character(cases_all$CaseID[i])
+      standCN <- if ("Stand_CN" %in% names(cases_all)) cases_all$Stand_CN[i] else NA
+      standID_raw <- as.character(cases_all$StandID[i])
+      run <- as.character(cases_all$RUNTITLE[i])
+      variant <- as.character(cases_all$Variant[i])
+      standID <- if (isTRUE(modStandID)) paste0("_", standID_raw) else standID_raw
+
+      standDF <- RSQLite::dbGetQuery(con, treeQuery(caseID, variant))
+
+      if (nrow(standDF) <= 0) next
+      if (max(standDF$TPA, na.rm = TRUE) <= 0) next
+
+      standDF$SpeciesPLANTS <- mapply(correctSp, standDF$SpeciesPLANTS)
+      years <- sort(unique(standDF$Year))
+      standYrOutput <- vector(mode = "list", length(years))
+      invalidStand <- FALSE
+
+      for (j in seq_along(years)) {
+        if (useYear && is.na(endYear) && years[j] < startYear) next
+        if (useYear && !is.na(endYear) && (years[j] < startYear || years[j] > endYear)) next
+        if (useCycle && is.na(endCycle) && j < startCycle) next
+        if (useCycle && !is.na(endCycle) && (j < startCycle || j > endCycle)) next
+        if (j == length(years) && (addCompute || addPotFire || addCarbon || addFuels) && length(years) != 1) next
+
+        standYrDF <- standDF[standDF$Year == years[j], , drop = FALSE]
+        if (nrow(standYrDF) <= 0) next
+
+        if (j == 1 && max(standYrDF$TPA, na.rm = TRUE) <= 0) {
+          invalidStand <- TRUE
+          break
+        }
+
+        standYrDF$TREEBA <- standYrDF$DBH^2 * standYrDF$TPA * 0.0054542
+        standYrDF$TREECC <- pi * (standYrDF$CrWidth/2)^2 * (standYrDF$TPA/43560) * 100
+
+        yrOutput <- data.frame(
+          RUNTITLE = run,
+          CASEID = caseID,
+          STAND_CN = standCN,
+          STANDID = standID,
+          VARIANT = variant,
+          REGION = region,
+          YEAR = years[j],
+          stringsAsFactors = FALSE
+        )
+
+        if (variant %in% c("CS", "LS", "NE", "SN")) {
+          vol1 <- "MCuFt"; vol2 <- "SCuFt"; vol3 <- "SBdFt"
+        } else {
+          vol1 <- "TCuFt"; vol2 <- "MCuFt"; vol3 <- "BdFt"
+        }
+
+        veg_core <- vegOut(
+          data = standYrDF,
+          region = region,
+          MPSGcovTyp = MPSGcovTyp,
+          addHSS = addHSS,
+          vol1 = vol1,
+          vol2 = vol2,
+          vol3 = vol3,
+          vol1DBH = vol1DBH,
+          vol2DBH = vol2DBH,
+          vol3DBH = vol3DBH,
+          includeBaseMetrics = includeBaseMetrics,
+          InvDB = InvDB,
+          InvStandTbl = InvStandTbl,
+          customVars = customVars,
+          customOutputFns = custom_output_fn_names
+        )
+
+        yrOutput <- cbind(yrOutput, veg_core)
+
+        if (isTRUE(addVolume)) {
+          volume <- volumeCalc(
+            standYrDF,
+            vol1 = vol1,
+            vol2 = vol2,
+            vol3 = vol3,
+            vol1DBH = vol1DBH,
+            vol2DBH = vol2DBH,
+            vol3DBH = vol3DBH
+          )
+          yrOutput$VOL1 <- volume["VOL1"]
+          yrOutput$VOL2 <- volume["VOL2"]
+          yrOutput$VOL3 <- volume["VOL3"]
+          yrOutput$DEADVOL1 <- volume["VOL4"]
+          yrOutput$DEADVOL2 <- volume["VOL5"]
+          yrOutput$DEADVOL3 <- volume["VOL6"]
+        }
+
+        standYrOutput[[j]] <- yrOutput
+      }
+
+      if (isTRUE(invalidStand)) next
+
+      standYrOutput <- standYrOutput[!vapply(standYrOutput, is.null, logical(1))]
+      if (length(standYrOutput) == 0) next
+
+      standOut <- do.call("rbind", standYrOutput)
+      standOut$CY <- seq(from = 1, to = nrow(standOut), by = 1)
+
+      if (isTRUE(addCompute) && RSQLite::dbExistsTable(con, "FVS_COMPUTE")) {
+        computeDF <- RSQLite::dbGetQuery(con, computeQuery(caseID))
+        if (nrow(computeDF) > 0) {
+          colnames(computeDF) <- toupper(colnames(computeDF))
+          if ("STANDID" %in% colnames(computeDF)) computeDF$STANDID <- NULL
+          standOut <- merge(standOut, computeDF, by = c("CASEID", "YEAR"), all.x = TRUE)
+        }
+      }
+
+      if (isTRUE(addPotFire)) {
+        potfireDF <- tryCatch(
+          RSQLite::dbGetQuery(con, potFireQuery(caseID, variant)),
+          error = function(e) data.frame()
+        )
+        if (nrow(potfireDF) > 0) {
+          colnames(potfireDF) <- toupper(colnames(potfireDF))
+          if ("STANDID" %in% colnames(potfireDF)) potfireDF$STANDID <- NULL
+          standOut <- merge(standOut, potfireDF, by = c("CASEID", "YEAR"), all.x = TRUE)
+        }
+      }
+
+      if (isTRUE(addFuels) && RSQLite::dbExistsTable(con, "FVS_FUELS")) {
+        fuelsDF <- RSQLite::dbGetQuery(con, fuelsQuery(caseID))
+        if (nrow(fuelsDF) > 0) {
+          colnames(fuelsDF) <- toupper(colnames(fuelsDF))
+          if ("STANDID" %in% colnames(fuelsDF)) fuelsDF$STANDID <- NULL
+          standOut <- merge(standOut, fuelsDF, by = c("CASEID", "YEAR"), all.x = TRUE)
+        }
+      }
+
+      if (isTRUE(addCarbon) && RSQLite::dbExistsTable(con, "FVS_CARBON")) {
+        carbonDF <- RSQLite::dbGetQuery(con, carbonQuery(caseID))
+        if (nrow(carbonDF) > 0) {
+          colnames(carbonDF) <- toupper(colnames(carbonDF))
+          if ("STANDID" %in% colnames(carbonDF)) carbonDF$STANDID <- NULL
+          standOut <- merge(standOut, carbonDF, by = c("CASEID", "YEAR"), all.x = TRUE)
+        }
+      }
+
+      leadingCols <- c("RUNTITLE", "CASEID", "STAND_CN", "STANDID", "VARIANT", "REGION", "YEAR", "CY")
+      colNames <- colnames(standOut)
+      colNames <- colNames[!colNames %in% leadingCols]
+      colNames <- c(leadingCols, colNames)
+      standOut <- standOut[, c(colNames), drop = FALSE]
+
+      standalone_outputs[[i]] <- standOut
+    }
+
+    standalone_outputs <- standalone_outputs[!vapply(standalone_outputs, is.null, logical(1))]
+    standalone_result <- if (length(standalone_outputs) > 0) do.call("rbind", standalone_outputs) else data.frame()
+
+    if (!is.null(standalone_result) && nrow(standalone_result) > 0 && length(excluded_attr_names) > 0) {
+      col_upper <- toupper(colnames(standalone_result))
+      keep_cols <- !(col_upper %in% excluded_attr_names)
+      standalone_result <- standalone_result[, keep_cols, drop = FALSE]
+    }
+
+    utils::write.csv(standalone_result, file = output, row.names = FALSE)
+    vcat("Standalone output written to:", output, "\n")
+    RSQLite::dbDisconnect(con)
+    return(invisible(standalone_result))
+  }
+
   # Pre-compute stand counts so callers can receive accurate global progress.
   case_counts <- RSQLite::dbGetQuery(
     con,
@@ -898,7 +1182,7 @@ main<- function(input = NULL,
   parallel::clusterEvalQ(cl, {
     worker_r_dir <- file.path(getwd(), "R")
     if (dir.exists(worker_r_dir)) {
-      worker_r_files <- list.files(worker_r_dir, pattern = "\\.r$", full.names = TRUE)
+      worker_r_files <- list.files(worker_r_dir, pattern = "\\.[Rr]$", full.names = TRUE)
       for (worker_file in worker_r_files) {
         try(source(worker_file, local = .GlobalEnv), silent = TRUE)
       }
@@ -983,22 +1267,28 @@ main<- function(input = NULL,
     }
     opts <- if (isTRUE(show_progress) || is.function(progress_callback)) list(progress = progress) else list()
 
+    base_export_fns <- c(
+      "treeQuery", "summary2Query", "collectID", "caseQuery", "computeQuery",
+      "correctSp", "vegOut", "plotAttr", "correctCC", "qmdTop20",
+      "MPSG", "R1", "fvsGetCols", "fvsGetTypes", "addDbTable", "addDbRows",
+      "pvCodes", "MapSpecies", "MapDominance6040SpeciestoSubclass",
+      "computeVerticalStructure", "computeDominance6040", "R2", "HSS",
+      "domTypeR3", "PLANT", "GENUS", "R3_SHADE_TOL", "LEAF_RETEN",
+      "domTypeR8", "denSizeR8", "excGenusSp", "canSizCl", "getCanSizeDC",
+      "baStory", "customAttr", "volumeCalc"
+    )
+    foreach_exports <- unique(base_export_fns)
+
     #===========================================================================
     #Begin PARALLEL loop across case IDs for run title
     #===========================================================================
     allStandOutputs <- foreach::foreach(i = 1:length(cases[["CaseID"]]),
-                                        .packages = c("RSQLite"),
-                                        .export = c("treeQuery", "collectID", "caseQuery", "computeQuery", 
-                                        "correctSp", "vegOut", "plotAttr", "correctCC", "qmdTop20", 
-                                        "MPSG", "R1", "fvsGetCols", "fvsGetTypes", "addDbTable", "addDbRows", 
-                                        "pvCodes", "MapSpecies", "MapDominance6040SpeciestoSubclass", 
-                                        "computeVerticalStructure", "computeDominance6040", "R2", "HSS", 
-                                        "domTypeR3", "PLANT", "GENUS", "R3_SHADE_TOL", "LEAF_RETEN", 
-                                        "domTypeR8", "denSizeR8", "excGenusSp", "canSizCl", "getCanSizeDC", 
-                                        "baStory", "customAttr", "volumeCalc"),
+                      .packages = c("RSQLite", "DBI"),
+                                        .export = foreach_exports,
                                         .options.snow = opts,
                                         .combine = 'c',
                                         .errorhandling = 'pass') %dopar% {
+                                          tryCatch({
 
                                           # Reuse a worker-local DB connection across tasks to reduce connection churn.
                                           worker_con <- get0(".vegclass_worker_con", envir = .GlobalEnv, inherits = FALSE)
@@ -1012,6 +1302,7 @@ main<- function(input = NULL,
                                           groups  <- cases$Groups[i]
                                           standCN <- if ("Stand_CN" %in% colnames(cases)) cases$Stand_CN[i] else NA
                                           standID <- cases$StandID[i]
+                                          standID_raw <- standID
                                           variant <- cases$Variant[i]
 
                                           if(modStandID)
@@ -1091,18 +1382,27 @@ main<- function(input = NULL,
 
                                             # NOTE: vegOut and other functions must be available to the workers.
                                             # This assumes they are part of the vegClass package loaded via .packages
-                                            custom_warning_messages <- character(0)
+                                            custom_notice_messages <- character(0)
                                             veg_core <- withCallingHandlers(
                                               vegOut(data = standYrDF, region = region, MPSGcovTyp = MPSGcovTyp,
                                                      addHSS = addHSS, vol1 = vol1, vol2 = vol2, vol3 = vol3,
                                                      vol1DBH = vol1DBH, vol2DBH = vol2DBH, vol3DBH = vol3DBH,
+                                                    includeBaseMetrics = includeBaseMetrics,
                                                      InvDB = InvDB, InvStandTbl = InvStandTbl, customVars = customVars,
                                                      customOutputFns = custom_output_fn_names),
+                                              message = function(m) {
+                                                msg <- conditionMessage(m)
+                                                if (grepl("^\\[R1_OG\\]", msg)) {
+                                                  custom_notice_messages <<- c(custom_notice_messages, msg)
+                                                  invokeRestart("muffleMessage")
+                                                }
+                                              },
                                               warning = function(w) {
                                                 msg <- conditionMessage(w)
-                                                if (grepl("^Duplicate output column names found and renamed", msg)) {
-                                                  custom_warning_messages <<- c(
-                                                    custom_warning_messages,
+                                                if (grepl("^Duplicate output column names found and renamed", msg) ||
+                                                    grepl("^\\[R1_OG\\]", msg)) {
+                                                  custom_notice_messages <<- c(
+                                                    custom_notice_messages,
                                                     msg
                                                   )
                                                   invokeRestart("muffleWarning")
@@ -1110,8 +1410,8 @@ main<- function(input = NULL,
                                               }
                                             )
 
-                                            if (length(custom_warning_messages) > 0) {
-                                              return_list$messages <- unique(c(return_list$messages, custom_warning_messages))
+                                            if (length(custom_notice_messages) > 0) {
+                                              return_list$messages <- unique(c(return_list$messages, custom_notice_messages))
                                             }
 
                                             yrOutput <- cbind(yrOutput, veg_core)
@@ -1171,6 +1471,23 @@ main<- function(input = NULL,
                                           # Set the data to be returned
                                           return_list$data <- standOut
                                           return(list(return_list)) # Return as a list element
+                                          }, error = function(e) {
+                                            fallback_stand_id <- tryCatch({
+                                              if (is.list(cases) && !is.null(cases$StandID) && length(cases$StandID) >= i) {
+                                                as.character(cases$StandID[i])
+                                              } else {
+                                                NA_character_
+                                              }
+                                            }, error = function(e2) NA_character_)
+
+                                            err_item <- list(
+                                              standID = fallback_stand_id,
+                                              status = "error",
+                                              data = NULL,
+                                              messages = sprintf("[worker-error] %s", conditionMessage(e))
+                                            )
+                                            list(err_item)
+                                          })
                                         }
 
 
@@ -1280,7 +1597,7 @@ main<- function(input = NULL,
 
     if (length(all_custom_messages) > 0) {
       unique_msgs <- unique(all_custom_messages)
-      vcat("Custom output duplicate-column notice:\n")
+      vcat("Worker notices:\n")
       vcat(paste(unique_msgs, collapse = " | "), "\n\n")
     }
   }

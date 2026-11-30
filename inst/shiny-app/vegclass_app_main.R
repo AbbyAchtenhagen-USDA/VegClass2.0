@@ -45,7 +45,7 @@ load_vegclass_runtime <- function() {
     )
   }
 
-  local_r_files <- list.files(r_files_path, pattern = "\\.r$", full.names = TRUE)
+  local_r_files <- list.files(r_files_path, pattern = "\\.[Rr]$", full.names = TRUE)
   for (file in local_r_files) {
     source(file)
   }
@@ -230,6 +230,7 @@ get_region_doc_filename <- function(region_value) {
   switch(
     toupper(trimws(as.character(region_value %||% ""))),
     "1" = "region_1.md",
+    "R1_OG" = "region_r1_og.md",
     "2" = "region_2.md",
     "3" = "region_3.md",
     "8" = "region_8.md",
@@ -269,6 +270,7 @@ load_run_defaults <- function() {
     addFuels = FALSE,
     addCarbon = FALSE,
     addVolume = FALSE,
+    includeBaseMetrics = TRUE,
     InvDB = NULL,
     InvStandTbl = "FVS_STANDINIT",
     customVars = NULL,
@@ -287,10 +289,29 @@ load_run_defaults <- function() {
     num_cores = max(1L, floor(detected_cores / 2))
   )
 
-  run_defaults_path <- file.path(app_root_path, "run_vegClass.R")
-  if (!file.exists(run_defaults_path)) {
+  run_defaults_candidates <- character(0)
+
+  if (exists("app_project_root", inherits = FALSE) && nzchar(app_project_root)) {
+    run_defaults_candidates <- c(run_defaults_candidates, file.path(app_project_root, "run_vegClass.R"))
+  }
+
+  if (exists("app_root_path", inherits = FALSE) && nzchar(app_root_path)) {
+    root_from_app_path <- normalizePath(file.path(app_root_path, "..", ".."), winslash = "/", mustWork = FALSE)
+    run_defaults_candidates <- c(run_defaults_candidates, file.path(root_from_app_path, "run_vegClass.R"))
+  }
+
+  run_defaults_candidates <- c(
+    run_defaults_candidates,
+    file.path(normalizePath(getwd(), winslash = "/", mustWork = FALSE), "run_vegClass.R")
+  )
+
+  run_defaults_candidates <- unique(run_defaults_candidates)
+  run_defaults_path <- run_defaults_candidates[file.exists(run_defaults_candidates)]
+  if (length(run_defaults_path) == 0) {
     return(defaults)
   }
+
+  run_defaults_path <- run_defaults_path[[1]]
 
   lines <- readLines(run_defaults_path, warn = FALSE)
 
@@ -303,12 +324,13 @@ load_run_defaults <- function() {
   run_titles_raw <- extract_assignment_expression(lines, "runTitles")
   run_titles_vec <- extract_path_list(run_titles_raw)
   if (!is.null(run_titles_vec) && length(run_titles_vec) > 0) {
+    run_titles_vec <- normalize_run_titles(run_titles_vec)
     defaults$runTitles <- paste(run_titles_vec, collapse = ", ")
   } else {
     run_titles_raw <- extract_main_value(lines, "runTitles")
     if (!is.null(run_titles_raw)) {
-      run_titles_clean <- gsub('^"|"$', "", trimws(run_titles_raw))
-      if (nzchar(run_titles_clean)) defaults$runTitles <- run_titles_clean
+      run_titles_clean <- normalize_run_titles(strsplit(run_titles_raw, ",", fixed = TRUE)[[1]])
+      if (length(run_titles_clean) > 0) defaults$runTitles <- paste(run_titles_clean, collapse = ", ")
     }
   }
 
@@ -342,6 +364,17 @@ load_run_defaults <- function() {
 
   add_volume_raw <- parse_assignment_logical(lines, "addVolume")
   if (!is.null(add_volume_raw)) defaults$addVolume <- add_volume_raw
+
+  include_base_raw <- parse_assignment_logical(lines, "includeBaseMetrics")
+  if (is.null(include_base_raw)) {
+    include_base_main <- extract_main_value(lines, "includeBaseMetrics")
+    if (!is.null(include_base_main)) {
+      include_base_norm <- toupper(gsub("^['\"]|['\"]$", "", trimws(include_base_main)))
+      if (include_base_norm %in% c("TRUE", "T")) include_base_raw <- TRUE
+      if (include_base_norm %in% c("FALSE", "F")) include_base_raw <- FALSE
+    }
+  }
+  if (!is.null(include_base_raw)) defaults$includeBaseMetrics <- include_base_raw
 
   defaults$InvDB <- parse_assignment_string(lines, "InvDB")
 
@@ -427,6 +460,17 @@ normalize_r_path <- function(path) {
   path[is.na(path)] <- ""
   path <- trimws(path)
   gsub("\\\\", "/", path, fixed = FALSE)
+}
+
+normalize_run_titles <- function(values) {
+  vals <- as.character(values %||% character(0))
+  vals[is.na(vals)] <- ""
+  vals <- trimws(vals)
+  vals <- gsub("^\\(+|\\)+$", "", vals, perl = TRUE)
+  vals <- gsub("^['\"]+|['\"]+$", "", vals, perl = TRUE)
+  vals <- trimws(vals)
+  vals <- vals[nzchar(vals)]
+  unique(vals)
 }
 
 get_attribute_units <- function(attr_name, region_value = NULL) {
@@ -534,6 +578,7 @@ ui <- page_fillable(
           "Region",
           choices = c(
             "1" = "1",
+            "R1_OG (Region 1 old-growth standalone classifier)" = "R1_OG",
             "2" = "2",
             "3" = "3",
             "8 (Developed for a project in North Carolina. Not official USFS R8 classification)" = "8",
@@ -544,6 +589,7 @@ ui <- page_fillable(
         ),
         p(class = "text-muted", "Region ruleset used for vegetation classifications and derived attributes for all selected runs. Use CUSTOM to skip built-in region outputs and run custom-only outputs."),
         uiOutput("MPSGcovTyp_ui"),
+        uiOutput("R1OG_ui"),
         hr(),
         h5("Additional Modules"),
         checkboxInput("addHSS", "Add HSS", run_defaults$addHSS),
@@ -587,9 +633,9 @@ ui <- page_fillable(
         h5("Inventory Settings"),
         actionButton("browse_invDB", "Select Inventory DB"),
         textInput("invDBPath", "Inventory DB Path", run_defaults$InvDB %||% ""),
-        helpText("Region 1 only: inventory database used to look up PV_CODE values for processed stands."),
+        helpText("Region 1 / R1_OG: inventory database used to look up PV_CODE values for processed stands."),
         textInput("invStandTbl", "Inventory Stand Table", run_defaults$InvStandTbl),
-        helpText("Region 1 only: stand table name in Inventory DB (for example, FVS_STANDINIT) containing stand records used for PV_CODE matching."),
+        helpText("Region 1 / R1_OG: stand table name in Inventory DB (for example, FVS_STANDINIT) containing stand records used for PV_CODE matching."),
         hr(),
         h5("Custom Variables"),
         actionButton("browse_customVars", "Select Custom Vars File"),
@@ -841,15 +887,14 @@ server <- function(input, output, session) {
   docs_dir_path <- file.path(app_root_path, "region_descriptions")
   region_doc_cache <- setNames(
     lapply(
-      c("region_1.md", "region_2.md", "region_3.md", "region_8.md", "region_mpsg.md", "core_attributes.md"),
+      c("region_1.md", "region_r1_og.md", "region_2.md", "region_3.md", "region_8.md", "region_mpsg.md", "core_attributes.md"),
       function(doc_name) read_markdown_file(file.path(docs_dir_path, doc_name))
     ),
-    c("region_1.md", "region_2.md", "region_3.md", "region_8.md", "region_mpsg.md", "core_attributes.md")
+    c("region_1.md", "region_r1_og.md", "region_2.md", "region_3.md", "region_8.md", "region_mpsg.md", "core_attributes.md")
   )
   input_db_selected <- reactiveVal(normalize_r_path(run_defaults$input_db %||% ""))
   output_dir_selected <- reactiveVal(normalize_r_path(run_defaults$output_dir %||% ""))
-  default_run_titles <- trimws(strsplit(run_defaults$runTitles %||% "", ",")[[1]])
-  default_run_titles <- default_run_titles[nzchar(default_run_titles)]
+  default_run_titles <- normalize_run_titles(strsplit(run_defaults$runTitles %||% "", ",")[[1]])
   default_excluded_attributes <- normalize_attribute_names(run_defaults$excludeAttributes)
   exclude_attributes_selected <- reactiveVal(default_excluded_attributes)
 
@@ -970,15 +1015,13 @@ server <- function(input, output, session) {
       }
 
       out <- RSQLite::dbGetQuery(con, "SELECT DISTINCT RunTitle FROM FVS_Cases ORDER BY RunTitle")
-      vals <- trimws(as.character(out$RunTitle))
-      vals[nzchar(vals)]
+      normalize_run_titles(out$RunTitle)
     }, error = function(e) {
       character(0)
     })
 
     current_selected <- input$runTitles %||% character(0)
-    current_selected <- trimws(as.character(current_selected))
-    current_selected <- current_selected[nzchar(current_selected)]
+    current_selected <- normalize_run_titles(current_selected)
 
     available_titles <- unique(c(run_titles_db, default_run_titles))
 
@@ -1068,7 +1111,11 @@ server <- function(input, output, session) {
         logical(1)
       )
       if (any(add_ext)) {
-        candidates <- c(candidates, paste0(candidates[add_ext], ".r"))
+        candidates <- c(
+          candidates,
+          paste0(candidates[add_ext], ".R"),
+          paste0(candidates[add_ext], ".r")
+        )
       }
 
       candidates <- unique(normalize_r_path(candidates))
@@ -1165,6 +1212,15 @@ server <- function(input, output, session) {
       tagList(
         textInput("MPSGcovTyp", "MPSG Cover Type", run_defaults$MPSGcovTyp %||% ""),
         p(class = "text-muted", "For MPSG only: choose regional cover type algorithm source (valid values: 1, 2, or 3).")
+      )
+    }
+  })
+
+  output$R1OG_ui <- renderUI({
+    if (identical(input$region, "R1_OG")) {
+      tagList(
+        checkboxInput("includeBaseMetrics", "Include Base Metrics", run_defaults$includeBaseMetrics),
+        p(class = "text-muted", "If checked, compute standard base metrics before appending R1_OG outputs. R1_OG always uses the standalone R1OG pipeline.")
       )
     }
   })
@@ -1727,6 +1783,8 @@ server <- function(input, output, session) {
 
     if (region_norm %in% c("1", "1.0")) {
       region_norm <- "1"
+    } else if (region_norm %in% c("R1_OG", "R1OG")) {
+      region_norm <- "1"
     } else if (region_norm %in% c("2", "2.0")) {
       region_norm <- "2"
     } else if (region_norm %in% c("3", "3.0")) {
@@ -1916,6 +1974,7 @@ server <- function(input, output, session) {
     value_norm <- toupper(trimws(as.character(attr_value %||% "")))
 
     if (region_norm %in% c("1", "1.0")) region_norm <- "1"
+    if (region_norm %in% c("R1_OG", "R1OG")) region_norm <- "1"
     if (region_norm %in% c("2", "2.0")) region_norm <- "2"
     if (region_norm %in% c("3", "3.0")) region_norm <- "3"
     if (region_norm %in% c("8", "8.0")) region_norm <- "8"
@@ -5152,9 +5211,9 @@ server <- function(input, output, session) {
     )
   })
 
-  observeEvent(suppressWarnings(event_data("plotly_click", source = "output_plot_src")), {
-    click <- suppressWarnings(event_data("plotly_click", source = "output_plot_src"))
-    req(!is.null(click), nrow(click) >= 1)
+  observeEvent(input$output_plot_click, {
+    click <- input$output_plot_click
+    req(!is.null(click), length(click) > 0)
 
     df <- plot_df()
     plot_type <- input$plot_type %||% "scatter"
@@ -5524,7 +5583,7 @@ server <- function(input, output, session) {
       session$sendCustomMessage("enableFlowchartResize", list(id = flowchart_id))
       session$sendCustomMessage("renderMermaid", list(id = flowchart_id))
     }
-  })
+  }, ignoreNULL = TRUE, ignoreInit = TRUE)
 
   observeEvent(input$toggle_flowchart_size, {
     if (!(toupper(input$output_preview_cell_clicked$col) %in% character(0))) {
@@ -5546,9 +5605,7 @@ server <- function(input, output, session) {
     }
 
     run_titles <- input$runTitles %||% character(0)
-    run_titles <- trimws(as.character(run_titles))
-    run_titles <- gsub('^"|"$', "", run_titles)
-    run_titles <- run_titles[nzchar(run_titles)]
+    run_titles <- normalize_run_titles(run_titles)
 
     if (!isTRUE(input$allRuns) && length(run_titles) == 0) {
       log_val("No run titles were provided while 'Process All Runs' is unchecked.")
@@ -5690,6 +5747,7 @@ server <- function(input, output, session) {
             vol1DBH = input$vol1DBH,
             vol2DBH = input$vol2DBH,
             vol3DBH = input$vol3DBH,
+            includeBaseMetrics = isTRUE(input$includeBaseMetrics %||% run_defaults$includeBaseMetrics),
             startYear = input$startYear,
             endYear = input$endYear,
             startCycle = input$startCycle,

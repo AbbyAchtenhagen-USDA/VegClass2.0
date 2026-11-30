@@ -157,6 +157,20 @@ R1<-function(data,
   }
   #Connect to inventory database
   conInv<-RSQLite::dbConnect(RSQLite::SQLite(), InvDB)
+  on.exit(try(RSQLite::dbDisconnect(conInv), silent = TRUE), add = TRUE)
+
+  # Initialize HABTYPE even if table lookup fails, so downstream checks are safe.
+  HABTYPE <- NA_character_
+
+  # Resolve inventory table name case-insensitively.
+  inv_tables <- RSQLite::dbListTables(conInv)
+  if (!(InvStandTbl %in% inv_tables)) {
+    ci_match <- inv_tables[tolower(inv_tables) == tolower(InvStandTbl)]
+    if (length(ci_match) > 0) {
+      InvStandTbl <- ci_match[[1]]
+    }
+  }
+
   #Establish connection to inventory database
   #check if InvStandTbl table exists
   if(RSQLite::dbExistsTable(conInv, InvStandTbl)){
@@ -186,6 +200,9 @@ R1<-function(data,
       stop(paste("PV_CODE value needed for R1 classification is
           missing from the inventory stand table.","\n"))
     }
+  } else {
+    stop(paste("Inventory stand table not found in InvDB:", InvStandTbl,
+               "(checked case-insensitive match)."))
   }
 
   #Check for missing columns in data
@@ -378,7 +395,12 @@ MapDominance6040toCovertype <- c(
  #compute CoverType
   COVERTYPE_R1 <- as.character(MapDominance6040toCovertype[DOM6040])
 
-  if(!is.na(COVERTYPE_R1) && COVERTYPE_R1=="mixedmesiccon"){
+  has_habtype <- exists("HABTYPE", inherits = FALSE) &&
+    length(HABTYPE) > 0 &&
+    !is.na(HABTYPE[1]) &&
+    nzchar(HABTYPE[1])
+
+  if(!is.na(COVERTYPE_R1) && COVERTYPE_R1=="mixedmesiccon" && has_habtype){
     Hot_Dry <- c(
       "000", "040" ,"050" ,"051" ,"052",
       "070" ,"090" ,"091" ,"092" ,"093",
@@ -466,7 +488,7 @@ MapDominance6040toCovertype <- c(
   )
 
   #compute VEGTYPE
-  if (!is.na(HABTYPE) && HABTYPE != ""){
+  if (has_habtype){
     #map R1HABTYP to StSimPVT
     PVT <- as.character(MapADPtoStSimPVT[as.character(HABTYPE)])
 

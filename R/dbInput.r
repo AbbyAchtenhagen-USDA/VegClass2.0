@@ -272,14 +272,14 @@ checkDBTables<-function(con,
 #The query will read in the following fields from the FVS_TreeList table when
 #variant argument is not CS, LS, NE, or SN:
 #
-#"CaseID", "StandID", "Year", "SpeciesPLANTS", "MortPA", "TPA", "DBH", "Ht",
-#"CrWidth", "TCuFt", "MCuFt", "BdFt"
+#"CaseID", "StandID", "Year", "SpeciesPLANTS", "SpeciesFIA", "TreeAge",
+#"MortPA", "TPA", "DBH", "Ht", "CrWidth", "TCuFt", "MCuFt", "BdFt"
 #
 #The query will read in the following fields from the FVS_TreeList table
 #when variant argument is CS, LS, NE, or SN:
 #
-#"CaseID", "StandID", "Year", "SpeciesPLANTS", "MortPA", "TPA", "DBH", "Ht",
-#"CrWidth", "MCuFt", "SCuFt", "SBdFt"
+#"CaseID", "StandID", "Year", "SpeciesPLANTS", "SpeciesFIA", "TreeAge",
+#"MortPA", "TPA", "DBH", "Ht", "CrWidth", "MCuFt", "SCuFt", "SBdFt"
 #
 #Arguments
 #
@@ -303,14 +303,14 @@ checkDBTables<-function(con,
 #' variant argument is not CS, LS, NE, or SN:
 #
 #' @description
-#' "CaseID", "StandID", "Year", "SpeciesPLANTS", "MortPA", "TPA", "DBH", "Ht",
-#' "CrWidth", "TCuFt", "MCuFt", "BdFt"
+#' "CaseID", "StandID", "Year", "SpeciesPLANTS", "SpeciesFIA", "TreeAge",
+#' "MortPA", "TPA", "DBH", "Ht", "CrWidth", "TCuFt", "MCuFt", "BdFt"
 #'
 #' The query will read in the following fields from the FVS_TreeList table
 #' when variant argument is CS, LS, NE, or SN:
 #'
-#' "CaseID", "StandID", "Year", "SpeciesPLANTS", "MortPA", "TPA", "DBH", "Ht",
-#' "CrWidth", "MCuFt", "SCuFt", "SBdFt"
+#' "CaseID", "StandID", "Year", "SpeciesPLANTS", "SpeciesFIA", "TreeAge",
+#' "MortPA", "TPA", "DBH", "Ht", "CrWidth", "MCuFt", "SCuFt", "SBdFt"
 #'
 #' @param cases Character vector of case IDs.
 #' @param variant Two-character variant code. This code is used to determine which FVS_TreeList columns are selected. Valid variant codes: "AK", "BM", "CA", "CI", "CR", "CS", "EC", "EM", "IE", "KT", "LS", "NC", "NE", "PN", "SN", "SO", "TT", "UT", "WC", "WS", "OC", "OP".
@@ -328,8 +328,8 @@ treeQuery<-function(cases, variant)
   if(variant %in% c("CS", "NE", "LS", "SN"))
   {
     query<-
-      paste("SELECT TL.CaseID, TL.StandID, TL.Year, TL.SpeciesPLANTS, TL.TPA,",
-            "TL.MortPA, TL.DBH, TL.Ht, TL.CrWidth, TL.MCuFt, TL.SCuFt,",
+    paste("SELECT TL.CaseID, TL.StandID, TL.Year, TL.SpeciesPLANTS, TL.SpeciesFIA, TL.TreeAge, TL.TPA,",
+      "TL.MortPA, TL.DBH, TL.Ht, TL.CrWidth, TL.MCuFt, TL.SCuFt,",
             "TL.SBdFt",
             "FROM FVS_TreeList TL")
   }
@@ -338,8 +338,8 @@ treeQuery<-function(cases, variant)
   else
   {
     query<-
-      paste("SELECT TL.CaseID, TL.StandID, TL.Year, TL.SpeciesPLANTS, TL.TPA,",
-            "TL.MortPA, TL.DBH, TL.Ht, TL.CrWidth, TL.TCuFt, TL.MCuFt, TL.BdFt",
+    paste("SELECT TL.CaseID, TL.StandID, TL.Year, TL.SpeciesPLANTS, TL.SpeciesFIA, TL.TreeAge, TL.TPA,",
+      "TL.MortPA, TL.DBH, TL.Ht, TL.CrWidth, TL.TCuFt, TL.MCuFt, TL.BdFt",
             "FROM FVS_TreeList TL")
   }
 
@@ -354,6 +354,49 @@ treeQuery<-function(cases, variant)
 
     #Add standQuery to query
     query<-paste(query, standQuery)
+  }
+
+  return(query)
+}
+
+################################################################################
+#Function: summary2Query
+#
+#This function builds and returns a SQL query for reading the minimal
+#stand-year fields needed by Region 1 old-growth standalone logic.
+#
+#Arguments
+#
+#cases: Character vector of case IDs.
+#
+#Value
+#
+#Character string of SQL statements.
+################################################################################
+
+#' Build SQL Query for FVS_Summary2 Table
+#'
+#' Builds and returns a string of SQL statements to read `CaseID`, `StandID`,
+#' `Year`, `ForTyp`, and `RmvCode` from the `FVS_Summary2` table.
+#' This is used by Region 1 old-growth standalone processing.
+#'
+#' @param cases Character vector of case IDs.
+#' @return Character string of SQL statements.
+#' @examples
+#' summary2Query(c("Case1", "Case2"))
+#' @export
+summary2Query <- function(cases)
+{
+  query <- paste(
+    "SELECT S.CaseID, S.StandID, S.Year, S.ForTyp, S.RmvCode",
+    "FROM FVS_Summary2 S"
+  )
+
+  if(length(cases) >= 1)
+  {
+    cases <- collectID(cases)
+    caseQuery <- paste0("WHERE S.CaseID IN", cases)
+    query <- paste(query, caseQuery)
   }
 
   return(query)

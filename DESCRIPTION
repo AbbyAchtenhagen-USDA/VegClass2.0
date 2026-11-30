@@ -12,6 +12,13 @@ Description: This package provides a suite of functions that are used to derive
  vegetation classifications from Forest Vegetation Simulator output. It has been 
  updated to use parallel processing for faster classification. 
 License: MIT
+Imports:
+	DBI,
+	dplyr,
+	openxlsx,
+	RODBC,
+	RSQLite,
+	utils
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 8.0.0
