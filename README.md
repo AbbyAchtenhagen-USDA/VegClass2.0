@@ -24,6 +24,7 @@ flowchart TB
 	D --> R3O[Region 3 outputs:\nDOM_TYPE, DCC1, XDCC1\nDCC2, XDCC2,\nCAN_SIZCL, CAN_SZTMB,\nCAN_SZWDL, BA_STORY]
 	D --> R8O[Region 8 outputs:\nSSDOMSPP, NMDOMSPP,\nPWDOMSPP, STDOMSPP, DOMTYPE,\nSSSIZE, SSTPA, NMBA, NMSIZE,\nPWBA, PWSIZE, STBA, STSIZE,\nVEGCLASS]
 	D --> MPO[MPSG outputs:\nCOVERTYPE, TREE_SIZE_CLASS,\nCROWN_CLASS, VERTICAL_STRUCTURE,\nHSS1_4C, HSS1_5,\nwhen add HSS = TRUE]
+	D --> R1_OGO[Region 1 Old Growth outputs:\nTPA Live, TPA Meeting Age/DBH,\nLive BA/Acre >= 5in DBH, OG Large,\nOG Large Old, OG BA,\nIs Old Growth?, Comment]
 	D --> CUO[CUSTOM outputs:\ncustom vars and\ncustom script columns]
 	B --> OPT{Optional modules}
 	OPT --> OALL[Optional module outputs:\naddCompute: FVS_Compute\naddPotFire: FVS_PotFire\naddFuels: FVS_Fuels\naddCarbon: FVS_Carbon\naddVolume: VOL1, VOL2, VOL3\nDEADVOL\nadd HSS: HSS1_4C, HSS1_5]
@@ -84,7 +85,6 @@ The app allows inputs to be edited before execution, supports viewing output `.c
 
 ## Notes
 
-- A couple of warnings may appear in the R console when running the app script, but the app can still run successfully.
 - If a syntax error appears after clicking a value in the app, close the popup and try clicking again.
 - The app is still a work in progress.
 - Plots can take a while to render when many variables are selected.

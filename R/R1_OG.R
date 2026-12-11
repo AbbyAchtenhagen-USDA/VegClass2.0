@@ -117,10 +117,11 @@ r1_og_resolve_inv_table <- function(con, preferred_table = NULL) {
 
 r1_og_match_inv_cols <- function(con, table_name, expected_cols) {
   # Build a case-insensitive source->target column map for inventory queries.
+  normalize_col_name <- function(x) gsub("[^a-z0-9]", "", tolower(as.character(x)))
   db_cols <- dbListFields(con, table_name)
   out <- setNames(rep(NA_character_, length(expected_cols)), expected_cols)
   for (nm in expected_cols) {
-    m <- db_cols[tolower(db_cols) == tolower(nm)]
+    m <- db_cols[normalize_col_name(db_cols) == normalize_col_name(nm)]
     if (length(m) > 0) out[[nm]] <- m[[1]]
   }
   out
@@ -148,7 +149,7 @@ r1_og_match_inv_cols <- function(con, table_name, expected_cols) {
 #' @param rmvCodes Integer vector of `RmvCode` values to keep from `FVS_Summary2`.
 #'   Default is `c(0L, 1L)`.
 #' @param showProgress If `TRUE`, print stage progress messages.
-#' @param includeBaseMetrics If `TRUE`, compute and append standard base metrics
+#' @param includeCoreMetrics If `TRUE`, compute and append standard core metrics
 #'   (for example, `CAN_COV`, `BA`, `TPA`, `QMD`) to R1_OG output.
 #'   Metrics are calculated from each stand-year tree slice.
 #' @param addHSS Logical. Included for interface compatibility with `main()` and
@@ -172,6 +173,13 @@ r1_og_match_inv_cols <- function(con, table_name, expected_cols) {
 #' @param customVars Optional path to custom variable specification file
 #'   used by `customAttr()`. When provided, custom attributes are appended
 #'   to `R1_OG` output.
+#' @param use_proj_attributes Logical flag for R1_OG tree inputs. When `TRUE`
+#'   (default), each stand-year uses projected tree attributes from that year.
+#'   Trees first appearing after a stand's first modeled year are treated as
+#'   regeneration and assigned a starting age of 5.
+#'   When `FALSE`, classifier inputs use tree attributes from each stand's
+#'   inventory year (`INV_YEAR` from the inventory stand table), reused across
+#'   stand-years with each tree age reduced by 1 before classification.
 #' @param customOutputFns Optional character vector of custom function names,
 #'   where each function has signature `function(data, context)`. Each function
 #'   is executed once per stand-year slice. Return a one-row object (data frame,
@@ -191,7 +199,7 @@ r1_og_match_inv_cols <- function(con, table_name, expected_cols) {
 #'   `standID`, `year`, `variant`, DB/table info, volume thresholds, and flags).
 #'
 #' @return Data frame of Region 1 old-growth results, keyed by stand-year
-#'   records and optionally augmented with base metrics, module outputs,
+#'   records and optionally augmented with core metrics, module outputs,
 #'   custom variables, and custom output function columns.
 #' @export
 R1OG <- function(FVSOutDB,
@@ -207,7 +215,7 @@ R1OG <- function(FVSOutDB,
                               endCycle = NA,
                               rmvCodes = c(0L, 1L),
                               showProgress = TRUE,
-                              includeBaseMetrics = FALSE,
+                              includeCoreMetrics = FALSE,
                               addHSS = FALSE,
                               addCompute = FALSE,
                               addPotFire = FALSE,
@@ -218,6 +226,7 @@ R1OG <- function(FVSOutDB,
                               vol2DBH = 5,
                               vol3DBH = 9,
                               customVars = NULL,
+                              use_proj_attributes = TRUE,
                               customOutputFns = NULL,
                               ...) {
   # =============================================================================
@@ -291,7 +300,8 @@ R1OG <- function(FVSOutDB,
   customOutputFns <- unique(trimws(as.character(customOutputFns %||% character(0))))
   customOutputFns <- customOutputFns[nzchar(customOutputFns)]
 
-  includeBaseMetrics <- isTRUE(includeBaseMetrics)
+  includeCoreMetrics <- isTRUE(includeCoreMetrics)
+  use_proj_attributes <- isTRUE(use_proj_attributes)
 
   if (!is.null(output) || (!is.null(excludeAttributes) && length(excludeAttributes) > 0)) {
     advance_progress("Some optional arguments are ignored in R1OG(): output and excludeAttributes.")
@@ -345,7 +355,7 @@ R1OG <- function(FVSOutDB,
     stop(sprintf("FVS_TreeList is missing required columns: %s", paste(missing_tree_required, collapse = ", ")))
   }
 
-  # Optional columns used by base metric calculations.
+  # Optional columns used by core metric calculations.
   tree_optional <- c("Ht", "CrWidth", "TCuFt", "MCuFt", "SCuFt", "BdFt", "SBdFt", "MortPA")
   tree_present <- c(tree_required, intersect(tree_optional, tree_fields))
   treelist <- DBI::dbGetQuery(
@@ -434,7 +444,7 @@ R1OG <- function(FVSOutDB,
 
     stand_data <- stand_data |>
       ungroup() |>
-      select(-.data$.cycle_idx)
+      select(-".cycle_idx")
   }
 
   n_region1_stands <- length(unique(as.character(stand_data$StandID)))
@@ -461,6 +471,7 @@ R1OG <- function(FVSOutDB,
 
   tree <- treelist |>
     mutate(
+      Year = suppressWarnings(as.integer(.data$Year)),
       SpeciesFIA = suppressWarnings(as.integer(.data$SpeciesFIA)),
       DBH = suppressWarnings(as.numeric(.data$DBH)),
       TPA = suppressWarnings(as.numeric(.data$TPA)),
@@ -477,6 +488,119 @@ R1OG <- function(FVSOutDB,
       TREEBA = .data$tbaac,
       TREECC = ifelse(.data$TPA > 0, pi * (.data$CrWidth / 2)^2 * (.data$TPA / 43560) * 100, NA_real_)
     )
+
+  if (use_proj_attributes) {
+    # In projected mode, trees that first appear after the stand's first
+    # modeled year are treated as regeneration and assigned a starting age of 5.
+    stand_first_year <- tree |>
+      group_by(.data$CaseID, .data$StandID) |>
+      summarise(.stand_first_year = suppressWarnings(min(.data$Year, na.rm = TRUE)), .groups = "drop")
+
+    tree_first_year <- tree |>
+      group_by(.data$CaseID, .data$StandID, .data$TreeId) |>
+      summarise(.tree_first_year = suppressWarnings(min(.data$Year, na.rm = TRUE)), .groups = "drop")
+
+    tree <- tree |>
+      left_join(stand_first_year, by = c("CaseID", "StandID")) |>
+      left_join(tree_first_year, by = c("CaseID", "StandID", "TreeId")) |>
+      mutate(
+        .is_regenerated = !is.na(.data$.tree_first_year) & !is.na(.data$.stand_first_year) &
+          .data$.tree_first_year > .data$.stand_first_year,
+        TreeAge = ifelse(
+          .data$.is_regenerated,
+          5 + pmax(0, .data$Year - .data$.tree_first_year),
+          .data$TreeAge
+        )
+      ) |>
+      select(-".stand_first_year", -".tree_first_year", -".is_regenerated")
+
+    advance_progress("Using projected tree attributes by year (regenerated trees start at TreeAge 5)")
+  }
+
+  if (!use_proj_attributes) {
+  # 1. Get each stand-case's inventory year (INV_YEAR) and coerce to integer
+  stand_inv_year <- unique(stand_data[, c("CaseID", "StandID", "INV_YEAR"), drop = FALSE])
+  stand_inv_year$INV_YEAR <- suppressWarnings(as.integer(stand_inv_year$INV_YEAR))
+
+  # Warn about stand-cases missing a valid INV_YEAR (they will be dropped)
+  missing_inv_year_pairs <- stand_inv_year[is.na(stand_inv_year$INV_YEAR), c("CaseID", "StandID"), drop = FALSE]
+  if (nrow(missing_inv_year_pairs) > 0) {
+    warning(sprintf(
+      "%s stand-case combinations had no INV_YEAR value in the inventory table and will be skipped when use_proj_attributes is FALSE.",
+      nrow(missing_inv_year_pairs)
+    ))
+  }
+
+  # Keep only stand-cases with a valid INV_YEAR; abort if none remain
+  stand_inv_year_valid <- stand_inv_year[!is.na(stand_inv_year$INV_YEAR), , drop = FALSE]
+  if (nrow(stand_inv_year_valid) == 0) {
+    stop("No valid INV_YEAR values were found in inventory data for selected stand/case combinations.")
+  }
+
+  # 2. Match tree$Year type to INV_YEAR, then keep only inventory-year tree rows
+  #    (drops modeled growth, mortality, and post-inventory regeneration)
+  tree$Year <- suppressWarnings(as.integer(tree$Year))
+
+  inv_tree <- dplyr::inner_join(
+    tree,
+    dplyr::rename(stand_inv_year_valid, INV_YEAR_KEY = INV_YEAR),
+    by = c("CaseID", "StandID")
+  ) |>
+    dplyr::filter(.data$Year == .data$INV_YEAR_KEY)
+
+  if (nrow(inv_tree) == 0) {
+    stop("No FVS_TreeList records matched stand-level INV_YEAR values for selected stands.")
+  }
+
+  # 3. Warn if a stand-case had a valid INV_YEAR but no tree rows in that year
+  inv_tree_keys <- unique(inv_tree[, c("CaseID", "StandID"), drop = FALSE])
+  missing_key_pairs <- dplyr::anti_join(
+    stand_inv_year_valid[, c("CaseID", "StandID"), drop = FALSE],
+    inv_tree_keys,
+    by = c("CaseID", "StandID")
+  )
+
+  if (nrow(missing_key_pairs) > 0) {
+    warning(sprintf(
+      "%s stand-case combinations had INV_YEAR values but no matching FVS_TreeList records at that year and will be skipped when use_proj_attributes is FALSE.",
+      nrow(missing_key_pairs)
+    ))
+  }
+
+  # 4. Apply R1's -1 offset to baseline age, then drop year-specific columns
+  #    so all other tree attributes stay frozen at INV_YEAR
+  inv_tree$BaseTreeAge <- suppressWarnings(as.numeric(inv_tree$TreeAge)) - 1
+  inv_tree$TreeAge <- NULL
+  inv_tree$INV_YEAR_KEY <- NULL
+  inv_tree$Year <- NULL
+
+  # 5. Build the list of (CaseID, StandID, Year) slices to populate, carrying INV_YEAR along
+  target_keys <- unique(stand_data[, c("CaseID", "StandID", "Year"), drop = FALSE])
+  target_keys$Year <- suppressWarnings(as.integer(target_keys$Year))
+  target_keys <- dplyr::inner_join(
+    target_keys,
+    stand_inv_year_valid,
+    by = c("CaseID", "StandID")
+  )
+
+  # 6. Repeat each stand's frozen inventory tree list across all of its years
+  #    (many-to-many is expected: multiple years x multiple trees per stand-case)
+  tree <- dplyr::inner_join(
+    target_keys,
+    inv_tree,
+    by = c("CaseID", "StandID"),
+    relationship = "many-to-many"
+  )
+
+  # 7. Advance TreeAge linearly by elapsed years from INV_YEAR, then drop helpers
+  tree$TreeAge <- tree$BaseTreeAge + (tree$Year - tree$INV_YEAR)
+  tree$BaseTreeAge <- NULL
+  tree$INV_YEAR <- NULL
+
+  advance_progress(
+    "Using stand-level INV_YEAR tree attributes for all stand-years (TreeAge adjusted by -1)"
+  )
+  }
 
   advance_progress("Prepared tree-level attributes")
 
@@ -648,31 +772,46 @@ R1OG <- function(FVSOutDB,
     }, character(1))
   }
 
-  base_metric_cols <- c(
+  core_metric_cols <- c(
     "CAN_COV", "BA", "TPA", "QMD", "ZSDI", "RSDI",
     "BA_STM", "TPA_STM", "QMD_STM", "ZSDI_STM", "RSDI_STM",
     "BA_WT_DIA", "BA_WT_HT", "QMD_TOP20"
   )
 
-  if (isTRUE(includeBaseMetrics)) {
+  if (isTRUE(includeCoreMetrics)) {
 
     metric_keys <- unique(r1OG[, c("CaseID", "StandID", "Year"), drop = FALSE])
     metric_tree <- inner_join(metric_keys, tree, by = c("CaseID", "StandID", "Year"))
+
+    # Mirror the per-record eligibility used by plotAttr() for core metrics:
+    # include rows with DBH in [0, 999), and no additional hidden row filters.
+    metric_tree <- metric_tree |>
+      filter(!is.na(.data$DBH), .data$DBH >= 0, .data$DBH < 999) |>
+      mutate(
+        # Keep formulas aligned with plotAttr() internals.
+        TBA_CALC = (.data$DBH^2) * .data$TPA * 0.005454154,
+        TCC_CALC = pi * (.data$CrWidth / 2)^2 * (.data$TPA / 43560) * 100,
+        DBHSQ_CALC = (.data$DBH^2) * .data$TPA,
+        ZSDI_CALC = .data$TPA * (.data$DBH / 10)^1.605,
+        BAWTD_CALC = .data$DBH * .data$TBA_CALC,
+        BAWTH_CALC = .data$Ht * .data$TBA_CALC
+      )
 
     if (nrow(metric_tree) > 0) {
       all_metrics <- metric_tree |>
         group_by(.data$CaseID, .data$StandID, .data$Year) |>
         summarise(
-          CAN_COV = correctCC(sum(.data$TREECC, na.rm = TRUE)),
-          BA = sum(.data$TREEBA, na.rm = TRUE),
+          UNCC = sum(.data$TCC_CALC, na.rm = TRUE),
+          BA = sum(.data$TBA_CALC, na.rm = TRUE),
           TPA = sum(.data$TPA, na.rm = TRUE),
-          DBHSQ = sum((.data$DBH^2) * .data$TPA, na.rm = TRUE),
-          ZSDI = sum(.data$TPA * (.data$DBH / 10)^1.605, na.rm = TRUE),
-          BAWTD = sum(.data$DBH * .data$TREEBA, na.rm = TRUE),
-          BAWTH = sum(.data$Ht * .data$TREEBA, na.rm = TRUE),
+          DBHSQ = sum(.data$DBHSQ_CALC, na.rm = TRUE),
+          ZSDI = sum(.data$ZSDI_CALC, na.rm = TRUE),
+          BAWTD = sum(.data$BAWTD_CALC, na.rm = TRUE),
+          BAWTH = sum(.data$BAWTH_CALC, na.rm = TRUE),
           .groups = "drop"
         ) |>
         mutate(
+          CAN_COV = correctCC(.data$UNCC),
           QMD = ifelse(.data$TPA > 0, sqrt(.data$DBHSQ / .data$TPA), 0),
           RSDI = .data$TPA * (.data$QMD / 10)^1.605,
           BA_WT_DIA = ifelse(.data$BA > 0, .data$BAWTD / .data$BA, 0),
@@ -682,10 +821,10 @@ R1OG <- function(FVSOutDB,
       stem_metrics <- metric_tree |>
         group_by(.data$CaseID, .data$StandID, .data$Year) |>
         summarise(
-          BA_STM = sum(ifelse(.data$DBH >= 1, .data$TREEBA, 0), na.rm = TRUE),
+          BA_STM = sum(ifelse(.data$DBH >= 1, .data$TBA_CALC, 0), na.rm = TRUE),
           TPA_STM = sum(ifelse(.data$DBH >= 1, .data$TPA, 0), na.rm = TRUE),
-          DBHSQ_STM = sum(ifelse(.data$DBH >= 1, (.data$DBH^2) * .data$TPA, 0), na.rm = TRUE),
-          ZSDI_STM = sum(ifelse(.data$DBH >= 1, .data$TPA * (.data$DBH / 10)^1.605, 0), na.rm = TRUE),
+          DBHSQ_STM = sum(ifelse(.data$DBH >= 1, .data$DBHSQ_CALC, 0), na.rm = TRUE),
+          ZSDI_STM = sum(ifelse(.data$DBH >= 1, .data$ZSDI_CALC, 0), na.rm = TRUE),
           .groups = "drop"
         ) |>
         mutate(
@@ -720,7 +859,7 @@ R1OG <- function(FVSOutDB,
 
       all_metrics$QMD_TOP20 <- qmd20_vals[match(all_metrics$key_id, names(qmd20_vals))]
 
-      base_metrics <- left_join(
+      core_metrics <- left_join(
         metric_keys,
         all_metrics[, c(
           "CaseID", "StandID", "Year",
@@ -731,21 +870,35 @@ R1OG <- function(FVSOutDB,
         by = c("CaseID", "StandID", "Year")
       )
 
-      for (nm in intersect(base_metric_cols, colnames(base_metrics))) {
-        base_metrics[[nm]] <- round(suppressWarnings(as.numeric(base_metrics[[nm]])), 2)
+      for (nm in intersect(core_metric_cols, colnames(core_metrics))) {
+        core_metrics[[nm]] <- round(suppressWarnings(as.numeric(core_metrics[[nm]])), 2)
       }
     } else {
-      base_metrics <- metric_keys
-      for (nm in base_metric_cols) base_metrics[[nm]] <- NA_real_
+      core_metrics <- metric_keys
+      for (nm in core_metric_cols) core_metrics[[nm]] <- NA_real_
     }
 
-    r1OG <- left_join(r1OG, base_metrics, by = c("CaseID", "StandID", "Year"))
+    # Avoid .x/.y suffix collisions (for example TPA.x/TPA.y) when r1OG already
+    # carries tree-level fields from upstream joins.
+    existing_metric_cols <- intersect(core_metric_cols, colnames(r1OG))
+    if (length(existing_metric_cols) > 0) {
+      r1OG <- r1OG[, setdiff(colnames(r1OG), existing_metric_cols), drop = FALSE]
+    }
+
+    r1OG <- left_join(r1OG, core_metrics, by = c("CaseID", "StandID", "Year"))
   }
 
   # Build final output columns/order to match existing R1 OG reporting outputs.
+  stand_cn_out <- if ("Stand_CN" %in% names(r1OG)) {
+    as.character(r1OG$Stand_CN)
+  } else {
+    rep(NA_character_, nrow(r1OG))
+  }
+
   result <- data.frame(
     `Case Id` = as.character(r1OG$CaseID),
     `Stand Id` = as.character(r1OG$StandID),
+    `Stand CN` = stand_cn_out,
     `Project Name` = project_name,
     `FVS Cycle Year` = suppressWarnings(as.integer(r1OG$Year)),
     `Inventory Year` = suppressWarnings(as.integer(r1OG$INV_YEAR)),
@@ -778,8 +931,8 @@ R1OG <- function(FVSOutDB,
     check.names = FALSE
   )
 
-  if (isTRUE(includeBaseMetrics)) {
-    base_cols <- intersect(base_metric_cols, colnames(r1OG))
+  if (isTRUE(includeCoreMetrics)) {
+    base_cols <- intersect(core_metric_cols, colnames(r1OG))
     if (length(base_cols) > 0) {
       base_out <- as.data.frame(r1OG[, base_cols, drop = FALSE], stringsAsFactors = FALSE)
       for (nm in base_cols) {
@@ -1047,7 +1200,7 @@ R1OG <- function(FVSOutDB,
         InvDB = InvDB,
         InvStandTbl = InvStandTbl,
         customVars = customVars,
-        includeBaseMetrics = includeBaseMetrics,
+        includeCoreMetrics = includeCoreMetrics,
         caseID = k_case,
         standID = k_stand,
         year = k_year,

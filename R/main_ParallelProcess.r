@@ -1,4 +1,4 @@
-﻿################################################################################
+################################################################################
 #main.R
 #
 #This script contains the main function which is used to derive vegetation
@@ -108,22 +108,22 @@
 #MPSGcovTyp:   Integer value corresponding to the USFS region number whose
 #              algorithms should be used in the calculations of the
 #              COVERTYPE_MPSG variable. Valid values are 1, 2, and 3. Will only
-#              apply when region argument is set to “MPSG”. If region argument
-#              is set to “MPSG” and MPSGcovTyp argument is NA (default value),
+#              apply when region argument is set to �MPSG�. If region argument
+#              is set to �MPSG� and MPSGcovTyp argument is NA (default value),
 #              main function will stop with an error message.
 #
 #              NOTE: currently only the region 2 cover type labels are cross
 #              walked to the MPSG-specific cover type labels. For regions 1 and
 #              3, those region-specific labels do not yet have corresponding
 #              MPSG labels to be cross walked to, and the COVERTYPE_MPSG values
-#              will have the labels from those regions’ covertypes.
+#              will have the labels from those regions� covertypes.
 #
 #addHSS:	     Logical variable used to indicate whether the USFS Region 2
 #              Habitat Structural Stage (HSS) variables should be included in
-#              the file specified in output argument. Will only apply when
-#              region argument is set to “MPSG”. If addHSS is TRUE and region
-#              argument is anything other than “MPSG”, main function will stop
-#              with an error message.
+#              the file specified in output argument. Applies when region
+#              argument is set to 2 or �MPSG�. If addHSS is TRUE and region
+#              argument is anything other than 2 or �MPSG�, main function will
+#              stop with an error message.
 #
 #addCompute:   Logical variable used to indicate if information in FVS_Compute
 #              table should be included in output argument. If the FVS_Compute
@@ -292,7 +292,8 @@
 #'   cycle is excluded. Default is NA (all cycles after startCycle included).
 #' @param overwriteOut Logical. If TRUE, overwrites output file if it exists. If
 #'   FALSE and file exists, stops with error. Default is FALSE.
-#' @param region USFS region number (1, 2, 3, 8, "MPSG", or "R1_OG").
+#' @param region USFS region number (1, 2, 3, 8, "MPSG", "R1_OG", or
+#'   "R1_and_R1OG").
 #'   Determines rule sets for calculations. Applies to all runs in runTitles or all runs if
 #'   allRuns is TRUE.
 #' @param MPSGcovTyp Integer. USFS region number for COVERTYPE_MPSG calculation
@@ -300,10 +301,10 @@
 #'   currently only the region 2 cover type labels are cross walked to the
 #'   MPSG-specific cover type labels. For regions 1 and 3, those region-specific
 #'   labels do not yet have corresponding MPSG labels to be cross walked to, and
-#'   the COVERTYPE_MPSG values will have the labels from those regions’
+#'   the COVERTYPE_MPSG values will have the labels from those regions�
 #'   covertypes.
 #' @param addHSS Logical. Include USFS Region 2 Habitat Structural Stage (HSS)
-#'   variables in output. Only applies if region is "MPSG".
+#'   variables in output. Applies when `region` is `2` or `"MPSG"`.
 #' @param addCompute Logical. Include FVS_Compute table in output. If TRUE and
 #'   table missing, stops with error. Default is FALSE.
 #' @param addPotFire Logical. Include FVS_Potfire or FVS_Potfire_East table in
@@ -321,9 +322,9 @@
 #'   and DEADVOL2 when addVolume is TRUE. By default, this argument is set to 5.
 #' @param vol3DBH Minimum DBH of tree records included in calculation of VOL3
 #'   and DEADVOL3 when addVolume is TRUE. By default, this argument is set to 9.
-#' @param includeBaseMetrics Logical toggle for including base stand metrics
+#' @param includeCoreMetrics Logical toggle for including core stand metrics
 #'   (for example, CAN_COV, BA, TPA, QMD) in standalone `R1_OG` output.
-#'   For all other regions, base metrics are always included and this argument
+#'   For all other regions, core metrics are always included and this argument
 #'   is ignored. Default is TRUE.
 #'   NOTE: If both startYear and startCycle arguments do not have a value
 #'   specified (left as NA), main function will stop with an error message. One
@@ -346,6 +347,12 @@
 #'   allRuns argument is set to TRUE (T). Default is NULL.
 #' @param customVars Character string with full path to CustomVars_vegClass.XLSX
 #'   file for custom variable specifications. Default is NULL.
+#' @param use_proj_attributes Logical flag for `region = "R1_OG"` and the
+#'   Region 1 component of `region = "R1_and_R1OG"`. If `TRUE` (default),
+#'   classifier uses projected tree attributes by stand-year, and regenerated
+#'   trees start at age 5 when first appearing. If `FALSE`,
+#'   classifier uses inventory-year tree attributes from each stand's `INV_YEAR`
+#'   value in the inventory stand table for all stand-years.
 #' @param ProjectName Optional project name label written to R1_OG standalone
 #'   output when region is "R1_OG". Default is NULL.
 #' @param customOutputScripts Character vector of custom R script paths used to
@@ -415,11 +422,12 @@ main<- function(input = NULL,
                 vol1DBH = 0,
                 vol2DBH = 5,
                 vol3DBH = 9,
-                includeBaseMetrics = TRUE,
+                includeCoreMetrics = TRUE,
                 modStandID = T,
                 InvDB = NULL,
                 InvStandTbl = NULL,
                 customVars = NULL,
+                use_proj_attributes = TRUE,
                 ProjectName = NULL,
                 customOutputScripts = NULL,
                 excludeAttributes = NULL,
@@ -565,7 +573,7 @@ main<- function(input = NULL,
   #Set the start time of function execution
   startTime <- Sys.time()
 
-  includeBaseMetricsRequested <- isTRUE(includeBaseMetrics)
+  includeCoreMetricsRequested <- isTRUE(includeCoreMetrics)
 
   ###########################################################################
   #Check function arguments
@@ -668,32 +676,33 @@ main<- function(input = NULL,
   if(!is.numeric(region) && !is.character(region))
   {
     stop(paste("Invalid value entered for the region argument.",
-               "Please enter a value of 1, 2, 3, 8, MPSG, R1_OG, CUSTOM, or NULL."))
+               "Please enter a value of 1, 2, 3, 8, MPSG, R1_OG, R1_and_R1OG, CUSTOM, or NULL."))
   }
 
   #If region is not a valid numeric value, then stop with error message
   if(is.numeric(region) && (!region %in% c(1, 2, 3, 8)))
   {
     stop(paste("Invalid region number was specified in region argument.",
-               "Please enter a value of 1, 2, 3, 8, MPSG, R1_OG, CUSTOM, or NULL."))
+               "Please enter a value of 1, 2, 3, 8, MPSG, R1_OG, R1_and_R1OG, CUSTOM, or NULL."))
   }
 
-  if(is.character(region) && !region %in% c("MPSG", "R1_OG", "CUSTOM"))
+  if(is.character(region) && !region %in% c("MPSG", "R1_OG", "R1_and_R1OG", "CUSTOM"))
   {
     stop(paste("Invalid value entered for the region argument.",
-               "Please enter a value of 1, 2, 3, 8, MPSG, R1_OG, CUSTOM, or NULL."))
+               "Please enter a value of 1, 2, 3, 8, MPSG, R1_OG, R1_and_R1OG, CUSTOM, or NULL."))
   }
 
-  # Package-level rule: includeBaseMetrics is configurable only for R1_OG.
-  # Other regions always include base metrics; use excludeAttributes to drop
+  # Package-level rule: includeCoreMetrics is configurable only for R1_OG.
+  # Other regions always include core metrics; use excludeAttributes to drop
   # them from final outputs if desired.
-  includeBaseMetrics <- if (is.character(region) && identical(region, "R1_OG")) {
-    includeBaseMetricsRequested
+  includeCoreMetrics <- if (is.character(region) && region %in% c("R1_OG", "R1_and_R1OG")) {
+    includeCoreMetricsRequested
   } else {
     TRUE
   }
 
-  # Internal engine routing: R1_OG runs standalone; all other regions run integrated.
+  # Internal engine routing: R1_OG runs standalone; R1_and_R1OG runs a dedicated
+  # combined route; all other regions run integrated.
   engine <- if (is.character(region) && identical(region, "R1_OG")) "standalone" else "integrated"
 
   #==========================================================================
@@ -711,11 +720,18 @@ main<- function(input = NULL,
   #Do checks on addHSS argument
   #==========================================================================
 
-  #If addHSS is TRUE but region is not MPSG, then stop with error message
-  if(!identical(region, "MPSG") && addHSS)
+  #If addHSS is TRUE but region is neither MPSG nor 2, then stop with error message
+  hss_supported_region <-
+    identical(region, "MPSG") ||
+    (is.numeric(region) && isTRUE(region %in% 2)) ||
+    (is.character(region) && identical(region, "2"))
+
+  if(addHSS && !hss_supported_region)
   {
-    stop(paste("addHSS is set to TRUE, but MPSG was not specified in region argument.",
-               "Please set addHSS to FALSE, or swith region to MPSG (with quotes)."))
+    stop(paste(
+      "addHSS is set to TRUE, but region is neither 2 nor MPSG.",
+      "Please set addHSS to FALSE, or set region to 2 or MPSG."
+    ))
   }
 
   #==========================================================================
@@ -872,9 +888,207 @@ main<- function(input = NULL,
   vcat("Custom output scripts discovered:", length(custom_script_paths), "\n")
   vcat("Custom output functions discovered:", length(custom_output_fn_names), "\n")
 
+  use_r1_inv_year_trees <- is.numeric(region) &&
+    identical(as.integer(region), 1L) &&
+    !isTRUE(use_proj_attributes)
+
+  # For region 1 workflows, optionally reuse R1_OG-style tree basis:
+  # static tree attributes from INV_YEAR, expanded across years.
+  r1_inv_year_lookup <- data.frame(
+    STAND_CN = character(0),
+    STANDID = character(0),
+    INV_YEAR = integer(0),
+    stringsAsFactors = FALSE
+  )
+
+  if (isTRUE(use_r1_inv_year_trees)) {
+    if (is.null(InvDB) || !nzchar(as.character(InvDB)) || !file.exists(InvDB)) {
+      stop("When use_proj_attributes = FALSE for region 1 processing, InvDB must be a valid SQLite file path.")
+    }
+
+    inv_con_local <- RSQLite::dbConnect(RSQLite::SQLite(), InvDB)
+    on.exit(try(RSQLite::dbDisconnect(inv_con_local), silent = TRUE), add = TRUE)
+
+    normalize_col_name <- function(x) gsub("[^a-z0-9]", "", tolower(as.character(x)))
+    inv_tables <- RSQLite::dbListTables(inv_con_local)
+
+    inv_tbl_resolved <- ""
+    if (!is.null(InvStandTbl) && nzchar(as.character(InvStandTbl))) {
+      inv_tbl_resolved <- inv_tables[inv_tables == InvStandTbl]
+      if (length(inv_tbl_resolved) == 0) {
+        ci_match <- inv_tables[tolower(inv_tables) == tolower(as.character(InvStandTbl))]
+        if (length(ci_match) > 0) inv_tbl_resolved <- ci_match[[1]]
+      } else {
+        inv_tbl_resolved <- inv_tbl_resolved[[1]]
+      }
+    }
+
+    if (!nzchar(inv_tbl_resolved)) {
+      fvs_match <- inv_tables[grep("FVS_STANDINIT", inv_tables, ignore.case = TRUE)]
+      if (length(fvs_match) > 0) inv_tbl_resolved <- fvs_match[[1]]
+    }
+    if (!nzchar(inv_tbl_resolved) && length(inv_tables) > 0) {
+      inv_tbl_resolved <- inv_tables[[1]]
+    }
+    if (!nzchar(inv_tbl_resolved)) {
+      stop("Unable to resolve inventory stand table for INV_YEAR lookup.")
+    }
+
+    inv_cols <- RSQLite::dbListFields(inv_con_local, inv_tbl_resolved)
+    match_col <- function(expected) {
+      m <- inv_cols[normalize_col_name(inv_cols) == normalize_col_name(expected)]
+      if (length(m) > 0) m[[1]] else NA_character_
+    }
+
+    col_stand_cn <- match_col("STAND_CN")
+    col_stand_id <- match_col("STAND_ID")
+    col_inv_year <- match_col("INV_YEAR")
+
+    if (is.na(col_stand_id) || is.na(col_inv_year)) {
+      stop("Inventory stand table must include STAND_ID and INV_YEAR columns for use_proj_attributes = FALSE in region 1 processing.")
+    }
+
+    select_parts <- c(
+      if (is.na(col_stand_cn)) "NULL AS STAND_CN" else paste0("CAST(", DBI::dbQuoteIdentifier(inv_con_local, col_stand_cn), " AS TEXT) AS STAND_CN"),
+      paste0("CAST(", DBI::dbQuoteIdentifier(inv_con_local, col_stand_id), " AS TEXT) AS STANDID"),
+      paste0(DBI::dbQuoteIdentifier(inv_con_local, col_inv_year), " AS INV_YEAR")
+    )
+
+    inv_lookup_query <- paste(
+      "SELECT",
+      paste(select_parts, collapse = ", "),
+      "FROM",
+      DBI::dbQuoteIdentifier(inv_con_local, inv_tbl_resolved)
+    )
+
+    r1_inv_year_lookup <- RSQLite::dbGetQuery(inv_con_local, inv_lookup_query)
+    r1_inv_year_lookup$STAND_CN <- as.character(r1_inv_year_lookup$STAND_CN)
+    r1_inv_year_lookup$STANDID <- as.character(r1_inv_year_lookup$STANDID)
+    r1_inv_year_lookup$INV_YEAR <- suppressWarnings(as.integer(r1_inv_year_lookup$INV_YEAR))
+
+    # Keep one INV_YEAR per key pair; first non-NA wins when duplicates exist.
+    if (nrow(r1_inv_year_lookup) > 0) {
+      r1_inv_year_lookup <- r1_inv_year_lookup[
+        order(is.na(r1_inv_year_lookup$INV_YEAR)),
+        c("STAND_CN", "STANDID", "INV_YEAR"),
+        drop = FALSE
+      ]
+      r1_inv_year_lookup <- r1_inv_year_lookup[!duplicated(paste0(r1_inv_year_lookup$STAND_CN, "||", r1_inv_year_lookup$STANDID)), , drop = FALSE]
+    }
+
+    vcat("Region 1 non-projection mode: INV_YEAR lookup rows loaded:", nrow(r1_inv_year_lookup), "\n")
+  }
+
+  get_r1_inv_year_for_stand <- function(stand_cn, stand_id, inv_lookup_df) {
+    if (is.null(inv_lookup_df) || nrow(inv_lookup_df) == 0) return(NA_integer_)
+
+    stand_cn <- as.character(stand_cn)[1]
+    stand_id <- as.character(stand_id)[1]
+
+    idx <- which(inv_lookup_df$STANDID == stand_id & inv_lookup_df$STAND_CN == stand_cn)
+    if (length(idx) == 0) idx <- which(inv_lookup_df$STANDID == stand_id)
+    if (length(idx) == 0) return(NA_integer_)
+
+    suppressWarnings(as.integer(inv_lookup_df$INV_YEAR[idx[1]]))
+  }
+
+  apply_r1_inv_year_tree_basis <- function(stand_df, inv_year) {
+    inv_year <- suppressWarnings(as.integer(inv_year)[1])
+    if (is.na(inv_year) || nrow(stand_df) == 0) return(stand_df)
+
+    inv_tree <- stand_df[stand_df$Year == inv_year, , drop = FALSE]
+    if (nrow(inv_tree) == 0) return(stand_df)
+
+    tree_id_col <- if ("TreeId" %in% names(stand_df)) {
+      "TreeId"
+    } else if ("TreeID" %in% names(stand_df)) {
+      "TreeID"
+    } else {
+      NA_character_
+    }
+
+    inv_tree$BaseTreeAge <- suppressWarnings(as.numeric(inv_tree$TreeAge)) - 1
+    inv_tree$TreeAge <- NULL
+    inv_tree_no_year <- inv_tree
+    inv_tree_no_year$Year <- NULL
+
+    target_years <- sort(unique(suppressWarnings(as.integer(stand_df$Year))))
+    target_years <- target_years[!is.na(target_years)]
+    if (length(target_years) == 0) return(stand_df)
+
+    expanded <- merge(data.frame(Year = target_years), inv_tree_no_year, by = NULL)
+
+    if (!is.na(tree_id_col)) {
+      proj_ages <- stand_df[, c("Year", tree_id_col, "TreeAge"), drop = FALSE]
+      proj_ages$TreeAge <- suppressWarnings(as.numeric(proj_ages$TreeAge))
+
+      expanded <- merge(
+        expanded,
+        proj_ages,
+        by = c("Year", tree_id_col),
+        all.x = TRUE,
+        suffixes = c("", ".PROJ")
+      )
+
+      expanded$TreeAge <- ifelse(
+        is.na(expanded$TreeAge),
+        expanded$BaseTreeAge + (expanded$Year - inv_year),
+        expanded$TreeAge
+      )
+    } else {
+      expanded$TreeAge <- expanded$BaseTreeAge + (expanded$Year - inv_year)
+    }
+
+    expanded$BaseTreeAge <- NULL
+    expanded
+  }
+
   # Dedicated route for Region 1 old-growth.
   # Keep R1_OG out of the generic standalone/integrated processing paths.
   is_r1_og_mode <- is.character(region) && length(region) == 1 && identical(region, "R1_OG")
+  is_R1_and_R1OG_mode <- is.character(region) && length(region) == 1 && identical(region, "R1_and_R1OG")
+
+  if (is_R1_and_R1OG_mode) {
+    combined_result <- R1_and_OG(
+      input = input,
+      output = output,
+      num_cores = num_cores,
+      runTitles = runTitles,
+      allRuns = allRuns,
+      startYear = startYear,
+      endYear = endYear,
+      startCycle = startCycle,
+      endCycle = endCycle,
+      overwriteOut = overwriteOut,
+      MPSGcovTyp = MPSGcovTyp,
+      addHSS = addHSS,
+      addCompute = addCompute,
+      addPotFire = addPotFire,
+      addFuels = addFuels,
+      addCarbon = addCarbon,
+      addVolume = addVolume,
+      vol1DBH = vol1DBH,
+      vol2DBH = vol2DBH,
+      vol3DBH = vol3DBH,
+      includeCoreMetrics = includeCoreMetrics,
+      modStandID = modStandID,
+      InvDB = InvDB,
+      InvStandTbl = InvStandTbl,
+      customVars = customVars,
+      use_proj_attributes = use_proj_attributes,
+      ProjectName = ProjectName,
+      customOutputScripts = customOutputScripts,
+      custom_script_paths = custom_script_paths,
+      custom_output_fn_names = custom_output_fn_names,
+      excludeAttributes = excludeAttributes,
+      show_progress = show_progress,
+      progress_callback = progress_callback
+    )
+
+    RSQLite::dbDisconnect(con)
+    return(invisible(combined_result))
+  }
+
   if (identical(engine, "standalone") && is_r1_og_mode) {
     vcat("Routing standalone processing to R1OG() for region: R1_OG\n")
 
@@ -897,7 +1111,7 @@ main<- function(input = NULL,
       startCycle = startCycle,
       endCycle = endCycle,
       showProgress = show_progress,
-      includeBaseMetrics = includeBaseMetrics,
+      includeCoreMetrics = includeCoreMetrics,
       addHSS = addHSS,
       addCompute = addCompute,
       addPotFire = addPotFire,
@@ -908,6 +1122,7 @@ main<- function(input = NULL,
       vol2DBH = vol2DBH,
       vol3DBH = vol3DBH,
       customVars = customVars,
+      use_proj_attributes = use_proj_attributes,
       ProjectName = ProjectName,
       customOutputFns = custom_output_fn_names
     )
@@ -973,6 +1188,11 @@ main<- function(input = NULL,
 
       standDF <- RSQLite::dbGetQuery(con, treeQuery(caseID, variant))
 
+      if (isTRUE(use_r1_inv_year_trees)) {
+        inv_year <- get_r1_inv_year_for_stand(standCN, standID_raw, r1_inv_year_lookup)
+        standDF <- apply_r1_inv_year_tree_basis(standDF, inv_year)
+      }
+
       if (nrow(standDF) <= 0) next
       if (max(standDF$TPA, na.rm = TRUE) <= 0) next
 
@@ -1027,7 +1247,7 @@ main<- function(input = NULL,
           vol1DBH = vol1DBH,
           vol2DBH = vol2DBH,
           vol3DBH = vol3DBH,
-          includeBaseMetrics = includeBaseMetrics,
+          includeCoreMetrics = includeCoreMetrics,
           InvDB = InvDB,
           InvStandTbl = InvStandTbl,
           customVars = customVars,
@@ -1313,6 +1533,11 @@ main<- function(input = NULL,
                                           dbQuery<-treeQuery(caseID, variant)
                                           standDF<-RSQLite::dbGetQuery(worker_con, dbQuery)
 
+                                          if (isTRUE(use_r1_inv_year_trees)) {
+                                            inv_year <- get_r1_inv_year_for_stand(standCN, standID_raw, r1_inv_year_lookup)
+                                            standDF <- apply_r1_inv_year_tree_basis(standDF, inv_year)
+                                          }
+
                                           # This list will be the return value for this iteration
                                           return_list <- list(standID = standID, status = "processed", data = NULL, messages = character(0))
 
@@ -1387,7 +1612,7 @@ main<- function(input = NULL,
                                               vegOut(data = standYrDF, region = region, MPSGcovTyp = MPSGcovTyp,
                                                      addHSS = addHSS, vol1 = vol1, vol2 = vol2, vol3 = vol3,
                                                      vol1DBH = vol1DBH, vol2DBH = vol2DBH, vol3DBH = vol3DBH,
-                                                    includeBaseMetrics = includeBaseMetrics,
+                                                    includeCoreMetrics = includeCoreMetrics,
                                                      InvDB = InvDB, InvStandTbl = InvStandTbl, customVars = customVars,
                                                      customOutputFns = custom_output_fn_names),
                                               message = function(m) {
