@@ -6,7 +6,7 @@ Authors@R:
           	  role=c("aut","cre")),
 	     person("Mike", "Shettles", email = "michael.a.shettles@usda.gov",
 		 role = c("aut")),
-		 person("Abby", "Achtenhagen", email = "abby.achtenhagen@usda.giv",
+		 person("Abby", "Achtenhagen", email = "abby.achtenhagen@usda.gov",
 		 role = c("aut")))
 Description: This package provides a suite of functions that are used to derive
  vegetation classifications from Forest Vegetation Simulator output. It has been 

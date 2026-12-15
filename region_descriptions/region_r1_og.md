@@ -76,7 +76,7 @@
 
 - `R1_OG` uses the standalone `R1OG` pipeline.
 - Output rows are keyed by stand-year (`Case Id` + `FVS Cycle Year`), with one output row per evaluated stand-year record.
-- Base metrics are appended only when `includeBaseMetrics = TRUE`:
+- core metrics are appended only when `includeCoreMetrics = TRUE`:
 `CAN_COV`, `BA`, `TPA`, `QMD`, `ZSDI`, `RSDI`, `BA_STM`, `TPA_STM`, `QMD_STM`, `ZSDI_STM`, `RSDI_STM`, `BA_WT_DIA`, `BA_WT_HT`, `QMD_TOP20`.
 - Volume columns are appended only when `addVolume = TRUE`:
 `VOL1`, `VOL2`, `VOL3`, `DEADVOL1`, `DEADVOL2`, `DEADVOL3`.

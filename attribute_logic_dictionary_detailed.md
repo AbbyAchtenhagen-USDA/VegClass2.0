@@ -188,6 +188,54 @@ As of August 2026, no attributes are directly from an FVS output table, they are
      - high CC: `>=60`
   3. Result letters span `E` through `Q`.
 
+## R1_OG Attributes
+
+### Base R1_OG Output Columns (Standalone `region = "R1_OG"`)
+- Source: `R1OG()` in `R/R1_OG.R` (final `result <- data.frame(...)` block).
+- Units: mixed categorical, numeric, and identifier fields.
+- Always included columns:
+  1. `Case Id`: Unique FVS case identifier.
+  2. `Stand Id` and `Stand CN`: Stand identifier for that case.
+  3. `Project Name`:User-provided project label.
+  4. `FVS Cycle Year`: Simulation year for the output row.
+  5. `Inventory Year`: Baseline inventory year used for the stand.
+  6. `Number of Plots`: Number of plots represented for the stand.
+  7. `Region`: USFS region code.
+  8. `State`: State code from inventory metadata.
+  9. `Forest`: Forest code from inventory metadata.
+  10. `District`: District identifier from inventory metadata.
+  11. `OG Zone`: Old-growth zone based off of state, region, and forest used by R1_OG logic.
+  12. `Domspp`: Dominant species code assigned by BA of species > 9" DBH
+  13. `OG Vegtype`: Habitat group used for OG threshold rules.
+  14. `Forest Type`: Forest type code used in threshold lookups.
+  15. `Habitat Type Code`: Habitat/PV code (PV_CODE) for the stand.
+  16. `PV Ref Code`: Reference code linked to habitat/PV mapping.
+  17. `OG Habitat Group`: Habitat group used for OG threshold rules.
+  18. `OG Forest Type Numeric`: Numeric version of OG forest type grouping.
+  19. `Min TPA Meeting Age/DBH`: Minimum required trees/acre to qualify.
+  20. `Min Tree Age`: Minimum qualifying tree age threshold.
+  21. `Min Tree DBH`: Minimum qualifying tree diameter threshold.
+  22. `Min Live BA/Acre >= 5" DBH`: Minimum required live BA for trees >= 5 in DBH.
+  23. `TPA Live`: Actual live trees/acre in the stand-year.
+  24. `TPA Meeting Age/DBH`: Actual trees/acre that meet age/DBH criteria.
+  25. `Live BA/Acre >= 5" DBH`: Actual live BA from trees >= 5 in DBH.
+  26. `OG Large`: Indicator that large-tree criterion is met.
+  27. `OG Large Old`:Indicator that large-and-old criterion is met.
+  28. `OG BA`: Indicator that old-growth BA criterion is met.
+  29. `Is Old Growth?`: Final old-growth determination flag.
+  30. `Comment`: Explanatory note about the OG result path/rule.
+
+### Core Metrics Added to R1_OG (`includeCoreMetrics = TRUE`)
+
+### Combined Mode (`region = "R1_and_R1OG"`)
+- Source: `R1_and_OG()` in `R/R1_and_OG.R`.
+- Logic:
+  1. Runs standalone `R1OG()` first.
+  2. Runs `main(region = 1)` and appends Region 1 columns by stand-year keys.
+  3. If an appended Region 1 column name already exists in R1_OG output, the appended version is renamed with `_R1` suffix.
+- Implication:
+  1. Region 1 fields such as `VEGTYPE`, `COVERTYPE_R1`, `DOM6040`, `VERTICAL_STRUCTURE`, `SIZECLASS_NTG`, `STRCLSSTR`, and `HABTYPE` are expected in `R1_and_R1OG` output.
+
 ## Region 2 Attributes
 
 ### DOM_TYPE_R2 and DOM_TYPE_R2_CC1/2/3 (R2 Dominant Species Type and Ranked Canopy Shares)

@@ -169,9 +169,9 @@
 #'   passed through to `customAttr()`.
 #' @param vol3DBH Minimum DBH threshold used for custom volume calculations
 #'   passed through to `customAttr()`.
-#' @param includeBaseMetrics Logical flag retained for compatibility with
+#' @param includeCoreMetrics Logical flag retained for compatibility with
 #'   `main()`. R1_OG-specific handling is enforced upstream in `main()`.
-#'   `vegOut()` always computes core base metrics for integrated region
+#'   `vegOut()` always computes core metrics for integrated region
 #'   workflows.
 #' @param InvDB Path to inventory database used by region-specific routines
 #'   (notably Region 1 and MPSG processing).
@@ -219,7 +219,7 @@ vegOut <- function(data,
                    vol3DBH = vol3DBH,
                    InvDB=InvDB,
                    InvStandTbl=InvStandTbl,
-                   includeBaseMetrics = NULL,
+                   includeCoreMetrics = NULL,
                    customVars = customVars,
                    customOutputFns = NULL,
                    debug = F)
@@ -233,8 +233,8 @@ vegOut <- function(data,
 
   region <- normalize_region_value(region)
 
-  # includeBaseMetrics behavior is enforced in main() for R1_OG routing.
-  # vegOut always computes base metrics for integrated region workflows.
+  # includeCoreMetrics behavior is enforced in main() for R1_OG routing.
+  # vegOut always computes core metrics for integrated region workflows.
 
   #Initialize output dataframe
   vegData <- data.frame(CAN_COV = NA,
@@ -368,6 +368,9 @@ vegOut <- function(data,
 
     #structure class strata
     vegData$STRCLSSTR<-dtResults[["STRCLSSTR"]]
+
+    #Region 1 habitat type code used by downstream flowchart logic
+    vegData$HABTYPE<-dtResults[["HABTYPE"]]
   }
   #If region is 2
   if(region==2){

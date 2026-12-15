@@ -48,3 +48,20 @@ sys.source(app_file, envir = globalenv())
 if (exists("app", envir = globalenv(), inherits = FALSE)) {
   invisible(get("app", envir = globalenv(), inherits = FALSE))
 }
+
+run_dev_app <- function(launch.browser = TRUE, ...) {
+  if (!exists("app", envir = globalenv(), inherits = FALSE)) {
+    stop("Shiny app object 'app' was not created. Check app initialization in inst/shiny-app/vegclass_app_main.R")
+  }
+
+  shiny::runApp(
+    appDir = get("app", envir = globalenv(), inherits = FALSE),
+    launch.browser = launch.browser,
+    ...
+  )
+}
+
+# Allow one-line launch from console: source("app.R")
+if (interactive() && identical(environment(), globalenv())) {
+  runVegClassApp()
+}

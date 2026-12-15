@@ -82,7 +82,9 @@
 #'   Default is `FALSE`.
 #' @param InvDB Path to inventory SQLite database that contains stand-level
 #'   `PV_CODE` values used for Region 1 classification.
-#' @param InvStandTbl Character name of the inventory stand table in `InvDB`.
+#' @param InvStandTbl Optional character name of the inventory stand table in
+#'   `InvDB`. If `NULL`, `R1()` attempts to auto-detect a stand-init table
+#'   (for example `FVS_STANDINIT` variants).
 #'
 #' @return Named list containing:
 #'   \item{VEGTYPE}{STSIM potential vegetation type grouping}
@@ -91,6 +93,7 @@
 #'   \item{VERTICAL_STRUCTURE}{Number of canopy layers (1, 2, 3, or continuous "C")}
 #'   \item{SIZECLASS_NTG}{Basal-area-weighted diameter size class}
 #'   \item{STRCLSSTR}{Size and density structure class strata}
+#'   \item{HABTYPE}{Region 1 habitat type code (PV_CODE) from inventory stand table}
 #'
 #' @examples
 #' r1_out <- R1(
@@ -118,8 +121,8 @@ R1<-function(data,
                   BA,
                   plotvals,
                   debug = F,
-                  InvDB=InvDB,
-                  InvStandTbl=InvStandTbl){
+                  InvDB = NULL,
+                  InvStandTbl = NULL){
 
   #Calculate the number of trees in the output treelist for the plot
   Ntrees <- length(data$SpeciesPLANTS)
@@ -130,16 +133,12 @@ R1<-function(data,
                "DOM6040" = NA,
                "VERTICAL_STRUCTURE" = NA,
                "SIZECLASS_NTG" = NA,
-               "STRCLSSTR" = NA)
+               "STRCLSSTR" = NA,
+               "HABTYPE" = NA_character_)
 
   #Test if value in InvDB argument is null.
   if (is.null(InvDB)){
     stop(paste("No inventory database specified in InvDB argument.",
-               "The PV_CODE variable is needed for R1 classification"))
-  }
-  #Test if value in InvStandTbl argument is null.
-  if (is.null(InvStandTbl)){
-    stop(paste("No inventory stand table specified in InvDB argument.",
                "The PV_CODE variable is needed for R1 classification"))
   }
   #Test existence of input database.
@@ -151,7 +150,7 @@ R1<-function(data,
   fileExtInv<-sub("(.*)\\.","",InvDB)
 
   #Make sure input database is SQLite (.db).
-  if (!fileExtInv %in% "db"){
+  if (!tolower(fileExtInv) %in% "db"){
     stop(paste("InvDB argument does not have a valid file extension. File",
                "extension must be .db."))
   }
@@ -162,24 +161,56 @@ R1<-function(data,
   # Initialize HABTYPE even if table lookup fails, so downstream checks are safe.
   HABTYPE <- NA_character_
 
-  # Resolve inventory table name case-insensitively.
+  # Resolve inventory stand table name from explicit value or common defaults.
   inv_tables <- RSQLite::dbListTables(conInv)
-  if (!(InvStandTbl %in% inv_tables)) {
-    ci_match <- inv_tables[tolower(inv_tables) == tolower(InvStandTbl)]
-    if (length(ci_match) > 0) {
-      InvStandTbl <- ci_match[[1]]
+
+  resolved_inv_table <- NULL
+  if (!is.null(InvStandTbl) && nzchar(trimws(as.character(InvStandTbl)))) {
+    requested_tbl <- trimws(as.character(InvStandTbl))[1]
+    exact <- inv_tables[inv_tables == requested_tbl]
+    if (length(exact) > 0) {
+      resolved_inv_table <- exact[[1]]
+    } else {
+      ci_match <- inv_tables[tolower(inv_tables) == tolower(requested_tbl)]
+      if (length(ci_match) > 0) resolved_inv_table <- ci_match[[1]]
     }
   }
+
+  if (is.null(resolved_inv_table)) {
+    exact_default <- inv_tables[tolower(inv_tables) == "fvs_standinit"]
+    if (length(exact_default) > 0) {
+      resolved_inv_table <- exact_default[[1]]
+    }
+  }
+
+  if (is.null(resolved_inv_table)) {
+    standinit_like <- inv_tables[grepl("FVS_STANDINIT|FVS_STANDINIT_COND", inv_tables, ignore.case = TRUE)]
+    if (length(standinit_like) > 0) {
+      # Prefer the shortest matching name (typically closest to base STANDINIT table).
+      standinit_like <- standinit_like[order(nchar(standinit_like), standinit_like)]
+      resolved_inv_table <- standinit_like[[1]]
+    }
+  }
+
+  if (is.null(resolved_inv_table)) {
+    stop(paste(
+      "Unable to resolve inventory stand table in InvDB.",
+      "Provide InvStandTbl explicitly or ensure a stand-init table exists",
+      "(for example FVS_STANDINIT)."
+    ))
+  }
+
+  InvStandTbl <- resolved_inv_table
 
   #Establish connection to inventory database
   #check if InvStandTbl table exists
   if(RSQLite::dbExistsTable(conInv, InvStandTbl)){
     HABTYPE <- ""
-    cat("Inventory stand table exists for PV_CODE query", "\n")
+    cat("Inventory stand table exists for PV_CODE query:", InvStandTbl, "\n")
     query<- paste("SELECT PV_CODE", "FROM ",InvStandTbl)
 
     #Add quotes to stand and commas to stIDs
-    stIDs<-paste0("'",data$StandID[1],"'", ",")
+    stIDs<-paste0("'",data[[stand]][1],"'", ",")
     #Collapse stIDs into a single string
     stIDs<-paste(stIDs, collapse = "")
     #Remove last comma from stIDs
@@ -570,7 +601,8 @@ MapDominance6040toCovertype <- c(
                "DOM6040" = DOM6040,
                "VERTICAL_STRUCTURE" = VERTICAL_STRUCTURE,
                "SIZECLASS_NTG" = SIZECLASS_NTG,
-               "STRCLSSTR" = STRCLSSTR)
+               "STRCLSSTR" = STRCLSSTR,
+               "HABTYPE" = HABTYPE)
 
   return(results)
 }
