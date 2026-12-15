@@ -104,7 +104,7 @@ startYear <- 2025
 InvDB <- "E:/AbbyA/FVS/VegClass/VegClass/Inputs/FVS_CSE_Input_AgesFilled.db"
 InvStandTbl <- "FVS_STANDINIT"
 
-# Optional custom attribute order form path (xlsx). Keep NULL if not used.
+# Optional custom attribute order form path (CustomVars_vegClass.xlsx). Keep NULL if not used.
 customVars <- NULL
 
 # Optional output attributes to exclude from final CSV (case-insensitive).

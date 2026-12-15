@@ -954,43 +954,50 @@ ui <- page_fillable(
                 HTML(
                   paste(
                     c(
-                      "flowchart TB",
-                      "A[Input DB\\nand run filters] --> ACASE[FVS_Cases columns used:\\nRunTitle, CaseID, StandID,\\nVariant, Groups, Stand_CN]",
-                      "A --> ATBL[FVS_TreeList columns used:\\nCaseID, StandID, Year, SpeciesPLANTS, TPA, MortPA, DBH, Ht, CrWidth,\\nWest variants: TCuFt, MCuFt, BdFt,\\nEast variants: MCuFt, SCuFt, SBdFt]",
-                      "ACASE --> B[Run main processing]",
-                      "ATBL --> B",
-                      "B --> C[Compute core stand metrics]",
-                      "C --> COREO[Core outputs:\\nCAN_COV, BA, TPA,\\nQMD, ZSDI, RSDI,\\nBA_WT_DIA, BA_WT_HT,\\nBA_STM, TPA_STM, QMD_STM,\\nZSDI_STM, RSDI_STM,\\nQMD_TOP20]",
-                      "C --> D{Region selection}",
-                      "D --> R1O[Region 1 outputs:\\nDOM6040, COVERTYPE_R1, VEGTYPE,\\nVERTICAL_STRUCTURE, SIZECLASS_NTG, STRCLSSTR]",
-                      "D --> R2O[Region 2 outputs:\\nDOM_TYPE_R2,\\nDOM_TYPE_R2_CC1, DOM_TYPE_R2_CC2, DOM_TYPE_R2_CC3,\\nCOVERTYPE_R2,\\nTREE_SIZE_CLASS_R2, CROWN_CLASS_R2]",
-                      "D --> R3O[Region 3 outputs:\\nDOM_TYPE, DCC1, XDCC1\\nDCC2, XDCC2,\\nCAN_SIZCL, CAN_SZTMB,\\nCAN_SZWDL, BA_STORY]",
-                      "D --> R8O[Region 8 outputs:\\nSSDOMSPP, NMDOMSPP,\\nPWDOMSPP, STDOMSPP, DOMTYPE,\\nSSSIZE, SSTPA, NMBA, NMSIZE,\\nPWBA, PWSIZE, STBA, STSIZE,\\nVEGCLASS]",
-                      "D --> MPO[MPSG outputs:\\nCOVERTYPE, TREE_SIZE_CLASS,\\nCROWN_CLASS, VERTICAL_STRUCTURE,\\nHSS1_4C, HSS1_5, \\nwhen add HSS = TRUE]",
-                      "D --> R1_OGO[Region 1 Old Growth outputs:\nTPA Live, TPA Meeting Age/DBH,\nLive BA/Acre >= 5in DBH, OG Large,\nOG Large Old, OG BA,\nIs Old Growth?, Comment]",
-                      "D --> CUO[CUSTOM outputs:\\ncustom vars and\\ncustom script columns]",
-                      "B --> OPT{Optional modules}",
-                      "OPT --> OALL[Optional module outputs:\\naddCompute: FVS_Compute\\naddPotFire: FVS_PotFire\\naddFuels: FVS_Fuels\\naddCarbon: FVS_Carbon\\naddVolume: VOL1, VOL2, VOL3\\nDEADVOL\\nadd HSS: HSS1_4C, HSS1_5]",
-                      "COREO --> M[Merge columns]",
-                      "R1O --> M[Merge columns]",
-                      "R2O --> M",
-                      "R3O --> M",
-                      "R8O --> M",
-                      "MPO --> M",
-                      "CUO --> M",
-                      "OALL --> M",
-                      "M --> X[Exclude selected\\nattributes]",
-                      "X --> Y[Write final CSV]",
-                      "Y --> Z[Preview table\\nand build plots]",
-                      "classDef core fill:#E8F1FF,stroke:#2B5CAA,stroke-width:1.4px,color:#0E2A52",
-                      "classDef region fill:#EAF9F0,stroke:#1D7D46,stroke-width:1.2px,color:#0B3E24",
-                      "classDef out fill:#FFF9D6,stroke:#8A7A00,stroke-width:1.2px,color:#4A4300",
-                      "classDef opt fill:#F0E8FF,stroke:#6D3FB0,stroke-width:1.2px,color:#391A66",
-                      "classDef src fill:#E7F7FF,stroke:#1E6A8D,stroke-width:1.2px,color:#08364D",
-                      "class A,ACASE,ATBL src",
-                      "class B,C,D,M,X,Y,Z core",
-                      "class R1O,R2O,R3O,R8O,MPO,CUO,COREO out",
-                      "class OPT,OALL opt"
+                    "flowchart TB",
+                    "INV_START[Inventory DB] --> FVS_RUN([FVS Run])",
+                    "FVS_RUN --> A[VegClass Input DB\\nand run filters]",
+                    "A --> ACASE[FVS_Cases columns used:\\nRunTitle, CaseID, StandID,\\nVariant, Groups, Stand_CN]",
+                    "A --> ATBL[FVS_TreeList columns used:\\nCaseID, StandID, Year, SpeciesPLANTS, TPA, MortPA, DBH, Ht, CrWidth,\\nWest variants: TCuFt, MCuFt, BdFt,\\nEast variants: MCuFt, SCuFt, SBdFt]",
+                    "A -.-> AINV[Inventory DB file path:\\nRequired if Region = Region 1,\\nR1 Old Growth, or\\nMPSG cover type = 1]",
+                    "ACASE --> B[Run main processing]",
+                    "ATBL --> B",
+                    "AINV -.-> B",
+                    "B --> C[Compute core stand metrics]",
+                    "C --> COREO[Core outputs:\\nCAN_COV, BA, TPA,\\nQMD, ZSDI, RSDI,\\nBA_WT_DIA, BA_WT_HT,\\nBA_STM, TPA_STM, QMD_STM,\\nZSDI_STM, RSDI_STM,\\nQMD_TOP20]",
+                    "C --> D{Region selection}",
+                    "D --> R1O[Region 1 outputs:\\nDOM6040, COVERTYPE_R1, VEGTYPE,\\nVERTICAL_STRUCTURE, SIZECLASS_NTG, STRCLSSTR]",
+                    "D --> R2O[Region 2 outputs:\\nDOM_TYPE_R2,\\nDOM_TYPE_R2_CC1, DOM_TYPE_R2_CC2, DOM_TYPE_R2_CC3,\\nCOVERTYPE_R2,\\nTREE_SIZE_CLASS_R2, CROWN_CLASS_R2]",
+                    "D --> R3O[Region 3 outputs:\\nDOM_TYPE, DCC1, XDCC1,\\nDCC2, XDCC2,\\nCAN_SIZCL, CAN_SZTMB,\\nCAN_SZWDL, BA_STORY]",
+                    "D --> R8O[Region 8 outputs:\\nSSDOMSPP, NMDOMSPP,\\nPWDOMSPP, STDOMSPP, DOMTYPE,\\nSSSIZE, SSTPA, NMBA, NMSIZE,\\nPWBA, PWSIZE, STBA, STSIZE,\\nVEGCLASS]",
+                    "D --> MPO[MPSG outputs:\\nCOVERTYPE, TREE_SIZE_CLASS,\\nCROWN_CLASS, VERTICAL_STRUCTURE,\\nHSS1_4C, HSS1_5,\\nwhen add HSS = TRUE]",
+                    "D --> R1_OGO[Region 1 Old Growth outputs:\\nTPA Live, TPA Meeting Age/DBH,\\nLive BA/Acre >= 5in DBH, OG Large,\\nOG Large Old, OG BA,\\nIs Old Growth?, Comment]",
+                    "D --> CUO[CUSTOM outputs:\\ncustom vars and\\ncustom script columns]",
+                    "B --> OPT{Optional modules}",
+                    "OPT --> OALL[Optional module outputs:\\naddCompute: FVS_Compute\\naddPotFire: FVS_PotFire\\naddFuels: FVS_Fuels\\naddCarbon: FVS_Carbon\\naddVolume: VOL1, VOL2, VOL3\\nDEADVOL\\nadd HSS: HSS1_4C, HSS1_5]",
+                    "COREO --> M[Merge columns]",
+                    "R1O --> M",
+                    "R2O --> M",
+                    "R3O --> M",
+                    "R8O --> M",
+                    "MPO --> M",
+                    "R1_OGO --> M",
+                    "CUO --> M",
+                    "OALL --> M",
+                    "M --> X[Exclude selected\\nattributes]",
+                    "X --> Y[Write final CSV]",
+                    "Y --> Z[Preview table\\nand build plots]",
+                    "classDef core fill:#E8F1FF,stroke:#2B5CAA,stroke-width:1.4px,color:#0E2A52",
+                    "classDef region fill:#EAF9F0,stroke:#1D7D46,stroke-width:1.2px,color:#0B3E24",
+                    "classDef out fill:#FFF9D6,stroke:#8A7A00,stroke-width:1.2px,color:#4A4300",
+                    "classDef opt fill:#F0E8FF,stroke:#6D3FB0,stroke-width:1.2px,color:#391A66",
+                    "classDef src fill:#E7F7FF,stroke:#1E6A8D,stroke-width:1.2px,color:#08364D",
+                    "class INV_START,A,ACASE,ATBL,AINV src",
+                    "class FVS_RUN,B,C,M,X,Y,Z core",
+                    "class D region",
+                    "class R1O,R2O,R3O,R8O,MPO,R1_OGO,CUO,COREO out",
+                    "class OPT,OALL opt"
+
                     ),
                     collapse = "\n"
                   )
@@ -1396,12 +1403,17 @@ server <- function(input, output, session) {
 
   output$R1OG_ui <- renderUI({
     if (identical(input$region, "R1_OG") || identical(input$region, "R1_and_R1OG")) {
+      core_metrics_ui <- if (identical(input$region, "R1_OG")) {
+        tagList(
+          checkboxInput("includeCoreMetrics", "Include core metrics", run_defaults$includeCoreMetrics),
+          p(class = "text-muted", "If checked, compute standard core metrics before appending R1_OG outputs. R1_OG and R1_and_R1OG always use the standalone R1OG pipeline first.")
+        )
+      }
       tagList(
-        checkboxInput("includeCoreMetrics", "Include core metrics", run_defaults$includeCoreMetrics),
-        p(class = "text-muted", "If checked, compute standard core metrics before appending R1_OG outputs. R1_OG and R1_and_R1OG always use the standalone R1OG pipeline first."),
+        core_metrics_ui,
         textInput("ProjectName", "Project Name", run_defaults$ProjectName %||% ""),
         p(class = "text-muted", "Optional project label used by R1_OG and R1_and_R1OG outputs."),
-        checkboxInput("use_proj_attributes", "Use Projection-Year Attributes", run_defaults$use_proj_attributes),
+        checkboxInput("use_proj_attributes", "Use Projected Attributes", run_defaults$use_proj_attributes),
         p(class = "text-muted", "If checked, classify with tree attributes from each projection year; regenerated trees start at age 5 when first appearing. If unchecked, use each stand's inventory-year tree attributes from the inventory stand table (INV_YEAR) and subtract 1 year from tree age.")
       )
     }
@@ -1627,6 +1639,17 @@ server <- function(input, output, session) {
     }
     NULL
   }
+
+  get_plot_identifier_values <- function(df, candidates, rows) {
+    column <- find_col_ignore_case(df, candidates)
+    if (is.null(column)) return(rep("N/A", length(rows)))
+    values <- trimws(as.character(df[[column]][rows]))
+    values[is.na(values) | !nzchar(values) | toupper(values) == "NA"] <- "N/A"
+    values
+  }
+
+  plot_standid_candidates <- c("STANDID", "STAND ID", "STAND_ID")
+  plot_stand_cn_candidates <- c("STAND_CN", "STAND CN", "STAND CONTROL NUMBER")
 
   find_time_col <- function(df) {
     # Prefer explicit cycle-year labels when present, then generic year/cycle names.
@@ -1885,6 +1908,9 @@ server <- function(input, output, session) {
     attr <- toupper(trimws(as.character(attr_name %||% "")))
     # Combined mode may append a second _R1 suffix when avoiding name collisions.
     attr <- sub("_R1_R1$", "_R1", attr)
+    attr_base <- sub("_R1$", "", attr)
+    attr_base <- gsub('"', "", attr_base, fixed = TRUE)
+    attr_base <- gsub("5\\s+DBH", "5IN DBH", attr_base, perl = TRUE)
     attr_value_text <- trimws(as.character(attr_value %||% ""))
     units_label <- get_attribute_units(attr, region_norm)
     no_units_attrs <- c("RUNTITLE", "CASEID", "STAND_CN", "STANDID", "VARIANT", "REGION", "YEAR", "CY")
@@ -2175,13 +2201,18 @@ server <- function(input, output, session) {
     attr <- toupper(trimws(as.character(attr_name %||% "")))
     # Combined mode may append a second _R1 suffix when avoiding name collisions.
     attr <- sub("_R1_R1$", "_R1", attr)
-    selected_value <- trimws(as.character(attr_value %||% ""))
-    value_norm <- toupper(trimws(as.character(attr_value %||% "")))
+    selected_value_raw <- as.character(attr_value %||% "")
+    selected_value <- if (length(selected_value_raw) == 0 || is.na(selected_value_raw[[1]])) {
+      ""
+    } else {
+      trimws(selected_value_raw[[1]])
+    }
+    value_norm <- toupper(selected_value)
 
     if (region_norm %in% c("1", "1.0")) region_norm <- "1"
     if (region_norm %in% c("R1_OG", "R1OG", "R1_AND_R1OG", "R1_AND_R1_OG")) region_norm <- "1"
     if (region_norm %in% c("2", "2.0")) region_norm <- "2"
-    if (region_norm %in% c("3", "3.0")) region_norm <- "3"
+    if (region_norm %in% c("3", "3.0", "R3", "REGION 3")) region_norm <- "3"
     if (region_norm %in% c("8", "8.0")) region_norm <- "8"
     if (region_norm %in% c("MPS", "MPSG")) region_norm <- "MPSG"
 
@@ -2213,6 +2244,7 @@ server <- function(input, output, session) {
           val <- row_values[[idx]]
           if (length(val) == 0 || is.null(val)) next
           out <- trimws(as.character(val[[1]]))
+          if (length(out) == 0 || is.na(out)) next
           if (nzchar(out) && toupper(out) != "NA") return(out)
         }
       }
@@ -2537,7 +2569,7 @@ server <- function(input, output, session) {
       lines[unique(keep_edges)]
     }
 
-    mk <- function(lines) {
+    mk <- function(lines, prune = TRUE) {
       sanitize_square_labels <- function(text) {
         gm <- gregexpr("\\[[^\\]]*\\]", text, perl = TRUE)
         hits <- regmatches(text, gm)[[1]]
@@ -2568,7 +2600,11 @@ server <- function(input, output, session) {
         text
       }
 
-      lines_to_render <- prune_lines_to_selected_value(lines, value_norm)
+      lines_to_render <- if (isTRUE(prune)) {
+        prune_lines_to_selected_value(lines, value_norm)
+      } else {
+        lines
+      }
       readable_lines <- vapply(
         lines_to_render,
         function(x) {
@@ -3827,81 +3863,158 @@ server <- function(input, output, session) {
         return(mk(path))
       }
 
-      if (region_key == "1" && attr_key %in% c(
+      r1og_metric_key <- sub("_R1$", "", attr_key)
+      r1og_metric_key <- gsub('"', "", r1og_metric_key, fixed = TRUE)
+      r1og_metric_key <- gsub("5\\s+DBH", "5IN DBH", r1og_metric_key, perl = TRUE)
+      if (r1og_metric_key == "LIVE STAND BASAL AREA (BA)/ACRE >= 5IN DBH") {
+        r1og_metric_key <- "LIVE BA/ACRE >= 5IN DBH"
+      }
+      if (region_key == "1" && r1og_metric_key %in% c(
         "TPA LIVE", "TPA MEETING AGE/DBH", "LIVE BA/ACRE >= 5IN DBH",
-        "OG LARGE", "OG LARGE OLD", "OG BA", "IS OLD GROWTH?"
+        "OG LARGE", "OG LARGE OLD", "OG BA", "IS OLD GROWTH?", "COMMENT"
       )) {
         tpa_live <- get_row_num(c("TPA Live", "TPA Live_R1"))
         tpa_meeting <- get_row_num(c("TPA Meeting Age/DBH", "TPA Meeting Age/DBH_R1"))
-        live_ba5 <- get_row_num(c("Live BA/Acre >= 5in DBH", "Live BA/Acre >= 5in DBH_R1"))
-        og_large <- get_row_num(c("OG Large", "OG Large_R1"))
-        og_large_old <- get_row_num(c("OG Large Old", "OG Large Old_R1"))
-        og_ba <- get_row_num(c("OG BA", "OG BA_R1"))
-        is_og <- toupper(trimws(get_row_text(c("Is Old Growth?", "Is Old Growth?_R1"), default = "")))
-        if (!nzchar(is_og)) is_og <- toupper(trimws(as.character(selected_value %||% "")))
+        live_ba5 <- get_row_num(c(
+          'Live BA/Acre >= 5" DBH', 'Live BA/Acre >= 5" DBH_R1',
+          "Live BA/Acre >= 5in DBH", "Live BA/Acre >= 5in DBH_R1",
+          "Live stand basal area (BA)/Acre >= 5in DBH"
+        ))
+        min_tpa <- get_row_num(c("Min TPA Meeting Age/DBH"))
+        min_tree_age <- get_row_num(c("Min Tree Age"))
+        min_tree_dbh <- get_row_num(c("Min Tree DBH"))
+        min_live_ba5 <- get_row_num(c('Min Live BA/Acre >= 5" DBH', "Min Live BA/Acre >= 5in DBH"))
+        forest_type <- get_row_text(c("Forest Type"), "unknown")
+        comment_text <- get_row_text(c("Comment"), selected_value)
+        final_node <- paste0("Set output value = ", safe_mermaid_text(selected_value))
 
-        base_path <- c(
-          "A[Call Region 1 old-growth pipeline] --> B[Filter live trees and compute old-growth stand metrics for this stand-year]",
-          paste0("B --> B1[Metrics summary: TPA Live=", fmt_num(tpa_live), ", TPA Meeting Age/DBH=", fmt_num(tpa_meeting), ", Live BA >=5in DBH=", fmt_num(live_ba5), "]"),
-          paste0("B1 --> B2[Metrics summary: OG Large=", fmt_num(og_large), ", OG Large Old=", fmt_num(og_large_old), ", OG BA=", fmt_num(og_ba), "]"),
-          "B2 --> C[Join metrics to Region 1 old-growth thresholds by OG Vegtype and zone]",
-          "C --> D[Evaluate threshold checks and set Is Old Growth? flag]",
-          paste0("D --> E[Is Old Growth? = ", safe_mermaid_text(if (nzchar(is_og)) is_og else "unknown"), "]")
-        )
-
-        if (attr_key == "OG LARGE") {
+        if (r1og_metric_key == "TPA LIVE") {
           return(mk(c(
-            base_path,
-            "E --> F[Metric definition: OG Large is density of live trees meeting large-tree diameter criteria for the stand-year]",
-            paste0("F --> FINAL[Set output value = ", safe_mermaid_text(selected_value), "]")
+            "A[Select trees with positive TPA and DBH meeting the minimum live-tree DBH]",
+            paste0("A --> B[Minimum tree DBH = ", fmt_num(min_tree_dbh), " inches]"),
+            paste0("B --> C[Sum TPA for eligible live trees; TPA Live = ", fmt_num(tpa_live), "]"),
+            paste0("C --> FINAL[", final_node, "]")
           )))
         }
 
-        if (attr_key == "OG LARGE OLD") {
+        if (r1og_metric_key == "TPA MEETING AGE/DBH") {
           return(mk(c(
-            base_path,
-            "E --> F[Metric definition: OG Large Old is density of live trees that meet both large-tree and old-age criteria]",
-            paste0("F --> FINAL[Set output value = ", safe_mermaid_text(selected_value), "]")
+            "A[Select trees with positive TPA and DBH meeting the minimum live-tree DBH]",
+            paste0("A --> B[Minimum tree DBH = ", fmt_num(min_tree_dbh), " inches]"),
+            "B --> C[Calculate total tree age using tree age plus the species and habitat age adjustment]",
+            paste0("C --> D[Keep eligible trees with total age at least ", fmt_num(min_tree_age), " years]"),
+            paste0("D --> E[Sum qualifying TPA; TPA Meeting Age/DBH = ", fmt_num(tpa_meeting), "]"),
+            paste0("E --> FINAL[", final_node, "]")
           )))
         }
 
-        if (attr_key == "OG BA") {
+        if (r1og_metric_key == "LIVE BA/ACRE >= 5IN DBH") {
           return(mk(c(
-            base_path,
-            "E --> F[Metric definition: OG BA is live stand basal area per acre for trees at least five inches DBH used in old-growth threshold checks]",
-            paste0("F --> FINAL[Set output value = ", safe_mermaid_text(selected_value), "]")
+            "A[Select live tree records with positive TPA and DBH at least 5 inches]",
+            "A --> B[Compute each tree basal area contribution: DBH^2 * TPA * 0.005454154]",
+            paste0("B --> C[Sum qualifying contributions; Live BA/Acre >= 5in DBH = ", fmt_num(live_ba5), "]"),
+            paste0("C --> FINAL[", final_node, "]")
           )))
         }
 
-        if (attr_key == "TPA LIVE") {
+        if (r1og_metric_key == "OG LARGE") {
+          large_meets_tpa <- !is.na(tpa_live) && !is.na(min_tpa) && min_tpa > 0 && tpa_live >= min_tpa
           return(mk(c(
-            base_path,
-            "E --> F[Metric definition: TPA Live sums expansion-factor density across all live tree records used by the old-growth workflow]",
-            paste0("F --> FINAL[Set output value = ", safe_mermaid_text(selected_value), "]")
-          )))
+            paste0("A[Eligible TPA: trees with positive TPA and DBH >= Min Tree DBH (", fmt_num(min_tree_dbh), " inches)]"),
+            paste0("A --> B[Measured TPA Live = ", fmt_num(tpa_live), " trees per acre]"),
+            paste0("B --> C[Required Min TPA Meeting Age/DBH = ", fmt_num(min_tpa), " trees per acre]"),
+            paste0("C --> D{Is ", fmt_num(tpa_live), " >= ", fmt_num(min_tpa), " and is the minimum > 0?}"),
+            paste0("D -- ", if (large_meets_tpa) "yes" else "no", " --> E[OG Large = ", if (large_meets_tpa) "1: threshold met" else "0: threshold not met", "]"),
+            paste0("E --> FINAL[", final_node, "]")
+          ), prune = FALSE))
         }
 
-        if (attr_key == "TPA MEETING AGE/DBH") {
+        if (r1og_metric_key == "OG LARGE OLD") {
+          large_old_meets_tpa <- !is.na(tpa_meeting) && !is.na(min_tpa) && min_tpa > 0 && tpa_meeting >= min_tpa
           return(mk(c(
-            base_path,
-            "E --> F[Metric definition: TPA Meeting Age/DBH counts live-tree density passing species-specific old-growth age/size gate conditions]",
-            paste0("F --> FINAL[Set output value = ", safe_mermaid_text(selected_value), "]")
-          )))
+            paste0("A[Eligible trees: positive TPA, DBH >= Min Tree DBH (", fmt_num(min_tree_dbh), " inches), and adjusted age >= Min Tree Age (", fmt_num(min_tree_age), " years)]"),
+            paste0("A --> B[Sum qualifying density: TPA Meeting Age/DBH = ", fmt_num(tpa_meeting), " trees per acre]"),
+            paste0("B --> C[Required Min TPA Meeting Age/DBH = ", fmt_num(min_tpa), " trees per acre]"),
+            paste0("C --> D{Is ", fmt_num(tpa_meeting), " >= ", fmt_num(min_tpa), " and is the minimum > 0?}"),
+            paste0("D -- ", if (large_old_meets_tpa) "yes" else "no", " --> E[OG Large Old = ", if (large_old_meets_tpa) "1: threshold met" else "0: threshold not met", "]"),
+            paste0("E --> FINAL[", final_node, "]")
+          ), prune = FALSE))
         }
 
-        if (attr_key == "LIVE BA/ACRE >= 5IN DBH") {
+        if (r1og_metric_key == "OG BA") {
+          og_ba_meets_threshold <- !is.na(live_ba5) && !is.na(min_live_ba5) && !is.na(min_tpa) && min_tpa > 0 && live_ba5 >= min_live_ba5
           return(mk(c(
-            base_path,
-            "E --> F[Metric definition: Live BA/Acre >= 5in DBH sums tree basal area for live trees with DBH at least five inches]",
-            paste0("F --> FINAL[Set output value = ", safe_mermaid_text(selected_value), "]")
-          )))
+            "A[Include tree records with positive TPA and DBH >= 5 inches]",
+            paste0("A --> B[Measured Live BA/Acre >= 5in DBH = ", fmt_num(live_ba5), "]"),
+            paste0("B --> C[Required Min Live BA/Acre >= 5in DBH = ", fmt_num(min_live_ba5), "]"),
+            paste0("C --> D{Is ", fmt_num(live_ba5), " >= ", fmt_num(min_live_ba5), " and is Min TPA Meeting Age/DBH > 0 (", fmt_num(min_tpa), ")?}"),
+            paste0("D -- ", if (og_ba_meets_threshold) "yes" else "no", " --> E[OG BA = ", if (og_ba_meets_threshold) "1: threshold met" else "0: threshold not met", "]"),
+            paste0("E --> FINAL[", final_node, "]")
+          ), prune = FALSE))
         }
 
-        if (attr_key == "IS OLD GROWTH?") {
+        if (r1og_metric_key == "IS OLD GROWTH?") {
+          result_code <- suppressWarnings(as.integer(selected_value))
+          og_large_value <- get_row_text(c("OG Large"), "unknown")
+          og_large_old_value <- get_row_text(c("OG Large Old"), "unknown")
+          og_ba_value <- get_row_text(c("OG BA"), "unknown")
+          reason_text <- get_row_text(c("Comment"), "")
+          is_forest_type_999 <- identical(trimws(forest_type), "999")
+          flow <- if (identical(result_code, 1L)) {
+            c(
+              "START[Evaluate this stand-year's recorded old-growth result] --> A[OG Large check]",
+              paste0("A --> B[OG Large = ", safe_mermaid_text(og_large_value), "; TPA Live ", fmt_num(tpa_live), " >= required TPA ", fmt_num(min_tpa), "]"),
+              paste0("B --> C[OG Large Old = ", safe_mermaid_text(og_large_old_value), "; qualifying TPA ", fmt_num(tpa_meeting), " >= required TPA ", fmt_num(min_tpa), "; tree gates: DBH ", fmt_num(min_tree_dbh), " in, age ", fmt_num(min_tree_age), " yr]"),
+              paste0("C --> D[OG BA = ", safe_mermaid_text(og_ba_value), "; live BA ", fmt_num(live_ba5), " >= required BA ", fmt_num(min_live_ba5), "]"),
+              paste0("D --> E[Forest Type = ", safe_mermaid_text(forest_type), "; 999 override not applied]"),
+              paste0("E --> FINAL[", final_node, "]")
+            )
+          } else if (identical(result_code, 2L)) {
+            c(
+              "START[Unable to assess this stand-year] --> A[Required Region 1 old-growth input, threshold, or tree metric is unavailable]",
+              paste0("A --> B[Reason recorded: ", safe_mermaid_text(if (nzchar(reason_text)) reason_text else "Required information is missing"), "]"),
+              paste0("B --> FINAL[", final_node, "]")
+            )
+          } else if (identical(result_code, 0L) && is_forest_type_999) {
+            c(
+              paste0("START[Apply the Region 1 forest-type override; Forest Type = ", safe_mermaid_text(forest_type), "] --> A[Forest Type 999 forces the old-growth result to 0]"),
+              paste0("A --> FINAL[", final_node, "]")
+            )
+          } else if (identical(result_code, 0L) && grepl("TPA Live below Min TPA", reason_text, fixed = TRUE)) {
+            c(
+              paste0("START[Check OG Large; TPA Live = ", fmt_num(tpa_live), " trees per acre] --> A[Required Min TPA Meeting Age/DBH = ", fmt_num(min_tpa), "; eligible trees have positive TPA and DBH >= ", fmt_num(min_tree_dbh), " inches]"),
+              paste0("A --> B[TPA Live is below the required minimum; OG Large = ", safe_mermaid_text(og_large_value), "]"),
+              paste0("B --> FINAL[", final_node, "]")
+            )
+          } else if (identical(result_code, 0L) && grepl("TPA Meeting Age/DBH below Min TPA", reason_text, fixed = TRUE)) {
+            c(
+              paste0("START[Check OG Large Old; TPA Meeting Age/DBH = ", fmt_num(tpa_meeting), " trees per acre] --> A[Required Min TPA Meeting Age/DBH = ", fmt_num(min_tpa), "; qualifying trees meet DBH >= ", fmt_num(min_tree_dbh), " inches and adjusted age >= ", fmt_num(min_tree_age), " years]"),
+              paste0("A --> B[Qualifying TPA is below the required minimum; OG Large Old = ", safe_mermaid_text(og_large_old_value), "]"),
+              paste0("B --> FINAL[", final_node, "]")
+            )
+          } else if (identical(result_code, 0L) && grepl("Live BA/Acre", reason_text, fixed = TRUE)) {
+            c(
+              paste0("START[Check OG BA; Live BA/Acre >= 5in DBH = ", fmt_num(live_ba5), "] --> A[Required Min Live BA/Acre >= 5in DBH = ", fmt_num(min_live_ba5), "; trees included have positive TPA and DBH >= 5 inches]"),
+              paste0("A --> B[Live basal area is below the required minimum; OG BA = ", safe_mermaid_text(og_ba_value), "]"),
+              paste0("B --> FINAL[", final_node, "]")
+            )
+          } else {
+            c(
+              "START[Check the recorded old-growth criteria for this stand-year] --> A[OG Large = measured flag]",
+              paste0("A --> B[OG Large = ", safe_mermaid_text(og_large_value), "]"),
+              paste0("B --> C[OG Large Old = ", safe_mermaid_text(og_large_old_value), "]"),
+              paste0("C --> D[OG BA = ", safe_mermaid_text(og_ba_value), "]"),
+              paste0("D --> E[Recorded reason: ", safe_mermaid_text(if (nzchar(reason_text)) reason_text else "One or more required criteria were not met"), "]"),
+              paste0("E --> FINAL[", final_node, "]")
+            )
+          }
+          return(mk(flow, prune = FALSE))
+        }
+
+        if (r1og_metric_key == "COMMENT") {
           return(mk(c(
-            base_path,
-            "E --> F[Final old-growth flag: TRUE when all required threshold comparisons for the stand-year evaluate as passing]",
-            paste0("F --> FINAL[Set output value = ", safe_mermaid_text(selected_value), "]")
+            "A[Determine the comment from old-growth assessability or the first failed classification criterion]",
+            paste0("A --> FINAL[Comment = ", safe_mermaid_text(comment_text), "]")
           )))
         }
       }
@@ -5349,8 +5462,8 @@ server <- function(input, output, session) {
       )
 
       point_rows <- which(keep)
-      stand_vals <- if ("STANDID" %in% colnames(df)) as.character(df$STANDID[keep]) else rep("N/A", sum(keep))
-      stand_cn_vals <- if ("STAND_CN" %in% colnames(df)) as.character(df$STAND_CN[keep]) else rep("N/A", sum(keep))
+      stand_vals <- get_plot_identifier_values(df, plot_standid_candidates, point_rows)
+      stand_cn_vals <- get_plot_identifier_values(df, plot_stand_cn_candidates, point_rows)
       color_vals <- if (use_color) as.character(df[[color_col]][keep]) else rep("All", sum(keep))
       color_vals[is.na(color_vals) | !nzchar(color_vals)] <- "(missing)"
 
@@ -5498,8 +5611,8 @@ server <- function(input, output, session) {
       gx <- as.character(agg_df$x[i])
       gc <- as.character(agg_df$color[i])
       rows <- which(as.character(x_group) == gx & color_group == gc)
-      stand_vals <- if ("STANDID" %in% colnames(df)) unique(as.character(df$STANDID[rows])) else "N/A"
-      stand_cn_vals <- if ("STAND_CN" %in% colnames(df)) unique(as.character(df$STAND_CN[rows])) else "N/A"
+      stand_vals <- unique(get_plot_identifier_values(df, plot_standid_candidates, rows))
+      stand_cn_vals <- unique(get_plot_identifier_values(df, plot_stand_cn_candidates, rows))
       list(
         standid = stand_vals,
         stand_cn = stand_cn_vals,
@@ -5694,8 +5807,8 @@ server <- function(input, output, session) {
       y_col <- input$plot_y
       x_val <- as.character(df[[x_col]][row_key])
       y_val <- as.character(df[[y_col]][row_key])
-      stand_value <- if ("STANDID" %in% colnames(df)) as.character(df$STANDID[row_key]) else "N/A"
-      stand_cn_value <- if ("STAND_CN" %in% colnames(df)) as.character(df$STAND_CN[row_key]) else "N/A"
+      stand_value <- get_plot_identifier_values(df, plot_standid_candidates, row_key)
+      stand_cn_value <- get_plot_identifier_values(df, plot_stand_cn_candidates, row_key)
 
       showModal(modalDialog(
         title = "Selected Point Details",
@@ -5726,8 +5839,8 @@ server <- function(input, output, session) {
     rows <- which(as.character(df[[x_col]]) == x_group & row_colors == color_group)
     req(length(rows) > 0)
 
-    stand_ids <- if ("STANDID" %in% colnames(df)) unique(as.character(df$STANDID[rows])) else "N/A"
-    stand_cns <- if ("STAND_CN" %in% colnames(df)) unique(as.character(df$STAND_CN[rows])) else "N/A"
+    stand_ids <- unique(get_plot_identifier_values(df, plot_standid_candidates, rows))
+    stand_cns <- unique(get_plot_identifier_values(df, plot_stand_cn_candidates, rows))
 
     showModal(modalDialog(
       title = "Selected Bar Details",
@@ -5760,19 +5873,55 @@ server <- function(input, output, session) {
       as.character(input$region %||% "Unknown")
     }
 
-    stand_value <- if ("STANDID" %in% colnames(df)) as.character(df[cell$row, "STANDID", drop = TRUE]) else "N/A"
-    stand_cn_value <- if ("STAND_CN" %in% colnames(df)) as.character(df[cell$row, "STAND_CN", drop = TRUE]) else "N/A"
-    year_value <- if ("YEAR" %in% colnames(df)) as.character(df[cell$row, "YEAR", drop = TRUE]) else "N/A"
-    case_value <- if ("CASEID" %in% colnames(df)) as.character(df[cell$row, "CASEID", drop = TRUE]) else "N/A"
-    run_title_value <- if ("RUNTITLE" %in% colnames(df)) as.character(df[cell$row, "RUNTITLE", drop = TRUE]) else "N/A"
+    get_preview_value <- function(candidates, default = "N/A") {
+      column <- find_col_ignore_case(df, candidates)
+      if (is.null(column)) return(default)
+      value <- trimws(as.character(df[[column]][cell$row]))
+      if (length(value) == 0 || is.na(value) || !nzchar(value) || toupper(value) == "NA") default else value
+    }
+    stand_value <- get_preview_value(c("STANDID", "STAND ID", "STAND_ID", "Stand Id"))
+    stand_cn_value <- get_preview_value(c("STAND_CN", "STAND CN", "Stand CN", "Stand Control Number"))
+    year_value <- get_preview_value(c("FVS Cycle Year", "FVS_CYCLE_YEAR", "YEAR", "CY", "CYCLE"))
+    case_value <- get_preview_value(c("CASEID", "CASE ID", "CASE_ID", "Case Id"))
+    run_title_value <- get_preview_value(c("RUNTITLE", "RUN_TITLE", "RUN TITLE", "Project Name", "Project_Name"))
 
     explanation <- get_attribute_explanation(region_value, attr_name, attr_value)
     row_data <- df[cell$row, , drop = FALSE]
-    flowchart_text <- get_attribute_flowchart_mermaid(region_value, attr_name, attr_value, row_data = row_data)
     flowchart_id <- "attr_flowchart_mermaid"
     no_flowchart_attrs <- c("RUNTITLE", "CASEID", "STAND_CN", "STANDID", "VARIANT", "REGION", "YEAR", "CY")
-    show_flowchart <- !(toupper(attr_name) %in% no_flowchart_attrs)
+    attr_key <- toupper(trimws(as.character(attr_name %||% "")))
+    attr_key <- sub("_R1_R1$", "_R1", attr_key)
+    attr_base <- sub("_R1$", "", attr_key)
+    attr_base <- gsub('"', "", attr_base, fixed = TRUE)
+    attr_base <- gsub("5\\s+DBH", "5IN DBH", attr_base, perl = TRUE)
+    if (attr_base == "LIVE STAND BASAL AREA (BA)/ACRE >= 5IN DBH") {
+      attr_base <- "LIVE BA/ACRE >= 5IN DBH"
+    }
+    selected_region <- toupper(trimws(as.character(input$region %||% region_value %||% "")))
+    is_standalone_r1_og_mode <- selected_region %in% c("R1_OG", "R1OG")
+    region_value_key <- toupper(trimws(as.character(region_value %||% "")))
+    is_region3_output <- selected_region %in% c("3", "3.0", "R3", "REGION 3") ||
+      region_value_key %in% c("3", "3.0", "R3", "REGION 3")
+    r1_og_flowchart_attrs <- c(
+      "TPA LIVE", "TPA MEETING AGE/DBH", "LIVE BA/ACRE >= 5IN DBH",
+      "OG LARGE", "OG LARGE OLD", "OG BA", "IS OLD GROWTH?", "COMMENT",
+      "CAN_COV", "BA", "TPA", "QMD", "ZSDI", "RSDI",
+      "BA_STM", "TPA_STM", "QMD_STM", "ZSDI_STM", "RSDI_STM",
+      "BA_WT_DIA", "BA_WT_HT", "QMD_TOP20"
+    )
+    r3_flowchart_attrs <- c(
+      "DOM_TYPE", "DCC1", "XDCC1", "DCC2", "XDCC2",
+      "CAN_SIZCL", "CAN_SZTMB", "CAN_SZWDL", "BA_STORY"
+    )
+    is_r3_flowchart_attr <- attr_base %in% r3_flowchart_attrs ||
+      sub("_R3$", "", attr_base) %in% r3_flowchart_attrs
+    show_flowchart <- if (is_standalone_r1_og_mode && !is_region3_output && !is_r3_flowchart_attr) {
+      attr_base %in% r1_og_flowchart_attrs
+    } else {
+      !(attr_key %in% no_flowchart_attrs)
+    }
     if (show_flowchart) {
+      flowchart_text <- get_attribute_flowchart_mermaid(region_value, attr_name, attr_value, row_data = row_data)
       # Apply green node styling only to attribute-output flowcharts.
       flowchart_text <- paste(
         "%%{init: {'theme':'base','flowchart':{'htmlLabels':true},'themeVariables':{'primaryColor':'#CDEFD8','secondaryColor':'#CDEFD8','tertiaryColor':'#CDEFD8','primaryBorderColor':'#2E7D32','lineColor':'#8A8F98','edgeLabelBackground':'#F5F6F7','primaryTextColor':'#1F2933'}}}%%",
@@ -5937,15 +6086,20 @@ server <- function(input, output, session) {
     )
 
     attr_key_popup <- toupper(trimws(as.character(attr_name %||% "")))
+    attr_key_popup <- sub("_R1_R1$", "_R1", attr_key_popup)
+    attr_key_popup <- sub("_R1$", "", attr_key_popup)
+    attr_key_popup <- gsub('"', "", attr_key_popup, fixed = TRUE)
+    attr_key_popup <- gsub("5\\s+DBH", "5IN DBH", attr_key_popup, perl = TRUE)
     attr_meaning <- switch(
       attr_key_popup,
-      "TPA LIVE" = "Total live-tree density (trees per acre) used in the Region 1 old-growth assessment for this stand-year.",
-      "TPA MEETING AGE/DBH" = "Live-tree density (trees per acre) that meets the old-growth age and diameter gate criteria.",
-      "LIVE BA/ACRE >= 5IN DBH" = "Live stand basal area per acre from trees with DBH at least 5 inches.",
-      "OG LARGE" = "Density of live large trees used by Region 1 old-growth threshold checks.",
-      "OG LARGE OLD" = "Density of live trees that are both large and old enough for Region 1 old-growth threshold checks.",
-      "OG BA" = "Old-growth basal area metric used in Region 1 threshold evaluation.",
-      "IS OLD GROWTH?" = "Final Region 1 old-growth decision flag for the stand-year (TRUE means all required thresholds were met).",
+      "TPA LIVE" = "Total live-tree density (trees per acre) used in the Region 1 old-growth assessment for this stand-year. Must meet Min TPA Meeting Age/DBH\" threshold to pass the Region 1 old-growth check .",
+      "TPA MEETING AGE/DBH" = "Live-tree density (trees per acre) that meets the old-growth age and diameter gate criteria. Must meet Min TPA Meeting Age/DBH\" threshold to pass the Region 1 old-growth check .",
+      "LIVE BA/ACRE >= 5IN DBH" = "Live basal area per acre is the sum of the basal area of live trees with DBH at least 5 inches. It represents the amount of live tree stem area per acre and is compared with the Region 1 old-growth minimum basal-area threshold.",
+      "LIVE STAND BASAL AREA (BA)/ACRE >= 5IN DBH" = "Live basal area per acre is the sum of the basal area of live trees with DBH at least 5 inches. It represents the amount of live tree stem area per acre and is compared with the Region 1 old-growth minimum basal-area threshold.",
+      "OG LARGE" = "Density of live large trees used by Region 1 old-growth threshold checks. If value is 1, the stand meets the Region 1 old-growth large-tree threshold (TPA Live >= Min TPA Meeting Age/DBH).",
+      "OG LARGE OLD" = "Density of live trees that are both large and old enough for Region 1 old-growth threshold checks. If value is 1, the stand meets the Region 1 old-growth large-old tree threshold (TPA Meeting Age/DBH >= Min TPA Meeting Age/DBH).",
+      "OG BA" = "Old-growth basal area check, if it is a 1, the stand meets the Region 1 old-growth basal area threshold. If value is 1, the stand meets the Region 1 old-growth basal area threshold (Live BA/Acre >= Min Live BA/Acre).",
+      "IS OLD GROWTH?" = "Final Region 1 old-growth decision flag for the stand-year (1 means all required thresholds were met, 2 means there is not enough data to assess).",
       "COMMENT" = "Diagnostic note explaining why the stand-year passed or failed Region 1 old-growth thresholds.",
       ""
     )
@@ -5988,8 +6142,7 @@ server <- function(input, output, session) {
       } else {
         tags$div(
           class = "status-block",
-          tags$h5("Field Description"),
-          tags$p(meta_desc)
+          tags$p("no flowchart available")
         )
       },
       easyClose = TRUE,
