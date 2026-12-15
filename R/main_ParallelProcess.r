@@ -1,4 +1,4 @@
-﻿################################################################################
+################################################################################
 #main.R
 #
 #This script contains the main function which is used to derive vegetation
@@ -1283,7 +1283,7 @@ main<- function(input = NULL,
     #Begin PARALLEL loop across case IDs for run title
     #===========================================================================
     allStandOutputs <- foreach::foreach(i = 1:length(cases[["CaseID"]]),
-                      .packages = c("RSQLite", "DBI"),
+                      .packages = c("vegClass2.0"," RSQLite", "DBI"),
                                         .export = foreach_exports,
                                         .options.snow = opts,
                                         .combine = 'c',
@@ -1665,7 +1665,7 @@ main<- function(input = NULL,
        "seconds", "\n")
   vcat("End of program.\n")
   vcat(sprintf("Output written to: %s\n", output))
-  
+
   #Return from function main
   return(invisible(list(
     run_summaries = run_summaries,
@@ -1674,5 +1674,5 @@ main<- function(input = NULL,
     duration_seconds = as.numeric(duration),
     duration_minutes = as.numeric(duration / 60)
   )))
- 
+
 }
