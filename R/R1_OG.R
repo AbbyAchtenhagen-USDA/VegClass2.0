@@ -38,11 +38,11 @@ r1_og_get_lookup_tables <- function() {
     stop("TotalAge_Calc.xlsx was not found in package extdata paths.")
   }
 
-  configDB <- odbcConnectAccess2007(config_path)
-  on.exit(try(odbcClose(configDB), silent = TRUE), add = TRUE)
+  configDB <- RODBC::odbcConnectAccess2007(config_path)
+  on.exit(try(RODBC::odbcClose(configDB), silent = TRUE), add = TRUE)
 
   r1Thresholds <- subset(
-    sqlFetch(configDB, "R1_OFE"),
+    RODBC::sqlFetch(configDB, "R1_OFE"),
     select = -c(
       DBH_Variation,
       Percent_Dead_Broken_Top,
@@ -56,7 +56,7 @@ r1_og_get_lookup_tables <- function() {
   r1Thresholds$Zone <- trimws(as.character(r1Thresholds$Zone))
   r1Thresholds$OG_Vegtype <- trimws(as.character(r1Thresholds$OG_Vegtype))
 
-  r1.htog.xwalk <- sqlFetch(configDB, "R1_HT_OGxwalk")
+  r1.htog.xwalk <- RODBC::sqlFetch(configDB, "R1_HT_OGxwalk")
   names(r1.htog.xwalk)[names(r1.htog.xwalk) == "HT_CODE_N"] <- "PV_CODE"
   r1.htog.xwalk$PV_CODE <- trimws(as.character(r1.htog.xwalk$PV_CODE))
   r1.htog.xwalk$HT_Desc <- trimws(as.character(r1.htog.xwalk$HT_Desc))
@@ -64,19 +64,19 @@ r1_og_get_lookup_tables <- function() {
   r1.htog.xwalk$WMT_OGG_A <- trimws(as.character(r1.htog.xwalk$WMT_OGG_A))
   r1.htog.xwalk$NID_OGG_A <- trimws(as.character(r1.htog.xwalk$NID_OGG_A))
 
-  r1.OGtypes <- sqlFetch(configDB, "R1_OGtypes")
+  r1.OGtypes <- RODBC::sqlFetch(configDB, "R1_OGtypes")
   r1.OGtypes$Zone <- trimws(as.character(r1.OGtypes$Zone))
   r1.OGtypes$Domspp <- trimws(as.character(r1.OGtypes$Domspp))
   r1.OGtypes$Habitat_Type_Group <- trimws(as.character(r1.OGtypes$Habitat_Type_Group))
   r1.OGtypes$OG_Vegtype <- trimws(as.character(r1.OGtypes$OG_Vegtype))
 
-  r1.spptypes <- sqlFetch(configDB, "R1_spptypes")
+  r1.spptypes <- RODBC::sqlFetch(configDB, "R1_spptypes")
   r1.spptypes$Zone <- trimws(as.character(r1.spptypes$Zone))
   r1.spptypes$Domspp <- trimws(as.character(r1.spptypes$Domspp))
   r1.spptypes$SpeciesFIA <- suppressWarnings(as.integer(r1.spptypes$SPCD))
   r1.spptypes <- r1.spptypes[!(r1.spptypes$Domspp == "MAF" & r1.spptypes$SpeciesFIA == 19), , drop = FALSE]
 
-  TotalAgeCalc <- read_excel(total_age_path)
+  TotalAgeCalc <- readxl::read_excel(total_age_path)
   TotalAgeCalc <- as.data.frame(TotalAgeCalc, stringsAsFactors = FALSE)
   TotalAgeCalc$Zone <- trimws(as.character(TotalAgeCalc$Zone))
   TotalAgeCalc$SpeciesPLANTS <- trimws(as.character(TotalAgeCalc$SpeciesPLANTS))
@@ -388,6 +388,16 @@ R1OG <- function(FVSOutDB,
       paste0(DBI::dbQuoteIdentifier(inv_con, src), " AS ", DBI::dbQuoteIdentifier(inv_con, nm))
     }
   }, character(1))
+  stand_id_source <- inv_col_map[["STAND_ID"]]
+  stand_id_output_select <- if (is.na(stand_id_source)) {
+    paste0("NULL AS ", DBI::dbQuoteIdentifier(inv_con, "STAND_ID_OUTPUT"))
+  } else {
+    paste0(
+      "CAST(", DBI::dbQuoteIdentifier(inv_con, stand_id_source), " AS TEXT) AS ",
+      DBI::dbQuoteIdentifier(inv_con, "STAND_ID_OUTPUT")
+    )
+  }
+  inv_select <- c(inv_select, stand_id_output_select)
 
   inv_qry <- paste(
     paste("SELECT", paste(inv_select, collapse = ", ")),
@@ -397,7 +407,7 @@ R1OG <- function(FVSOutDB,
   names(stand_input) <- toupper(names(stand_input))
 
   stand_input <- stand_input |>
-    rename(StandID = STAND_ID, Stand_CN = STAND_CN) |>
+    rename(StandID = STAND_ID, Stand_CN = STAND_CN, StandID_Output = STAND_ID_OUTPUT) |>
     mutate(Stand_CN = as.character(Stand_CN))
 
   advance_progress("Loaded inventory stand table")
@@ -764,11 +774,11 @@ R1OG <- function(FVSOutDB,
   zero_idx <- which(r1OG$OFE == 0)
   if (length(zero_idx) > 0) {
     r1OG$OFE_comment[zero_idx] <- vapply(zero_idx, function(i) {
-      if (isTRUE(r1OG$ForTyp[i] == 999)) return("Not old growth: Forest Type == 999")
-      if (isTRUE(r1OG$OGlarge[i] == 0)) return("Not old growth: TPA Live below Min TPA Meeting Age/DBH")
-      if (isTRUE(r1OG$OGlargeold[i] == 0)) return("Not old growth: TPA Meeting Age/DBH below Min TPA Meeting Age/DBH")
-      if (isTRUE(r1OG$OGba[i] == 0)) return("Not old growth: Live BA/Acre >= 5\" DBH below Min Live BA/Acre >= 5\" DBH")
-      "Not old growth: Is Old Growth? criteria not met"
+      if (isTRUE(r1OG$ForTyp[i] == 999)) return("Not Old Growth: Forest Type == 999")
+      if (isTRUE(r1OG$OGlarge[i] == 0)) return("Not Old Growth: TPA >= Min Tree DBH below Min Threshold")
+      if (isTRUE(r1OG$OGlargeold[i] == 0)) return("Not Old Growth: TPA Meeting Age & DBH below Min Threshold")
+      if (isTRUE(r1OG$OGba[i] == 0)) return("Not Old Growth: Live Stand BA/Acre >= 5\" DBH below Min Threshold")
+      "Not Old Growth: Is Old Growth? criteria not met"
     }, character(1))
   }
 
@@ -894,14 +904,23 @@ R1OG <- function(FVSOutDB,
   } else {
     rep(NA_character_, nrow(r1OG))
   }
+  stand_id_out <- if ("StandID_Output" %in% names(r1OG)) {
+    as.character(r1OG$StandID_Output)
+  } else {
+    rep(NA_character_, nrow(r1OG))
+  }
+  missing_stand_id_out <- is.na(stand_id_out) | !nzchar(trimws(stand_id_out))
+  stand_id_out[missing_stand_id_out] <- as.character(r1OG$StandID[missing_stand_id_out])
+  has_leading_zero <- !is.na(stand_id_out) & grepl("^0", stand_id_out)
+  stand_id_out[has_leading_zero] <- paste0("_", stand_id_out[has_leading_zero])
 
   result <- data.frame(
     `Case Id` = as.character(r1OG$CaseID),
-    `Stand Id` = as.character(r1OG$StandID),
     `Stand CN` = stand_cn_out,
-    `Project Name` = project_name,
-    `FVS Cycle Year` = suppressWarnings(as.integer(r1OG$Year)),
+    `SETTING_ID` = stand_id_out,
+    `PROJECT_NAME` = project_name,
     `Inventory Year` = suppressWarnings(as.integer(r1OG$INV_YEAR)),
+    `FVS Cycle Year` = suppressWarnings(as.integer(r1OG$Year)),
     `Number of Plots` = suppressWarnings(as.numeric(r1OG$NUM_PLOTS)),
     Region = suppressWarnings(as.integer(r1OG$REGION)),
     State = suppressWarnings(as.integer(r1OG$STATE)),
@@ -909,24 +928,23 @@ R1OG <- function(FVSOutDB,
     District = as.character(r1OG$DISTRICT),
     `OG Zone` = as.character(r1OG$Zone),
     Domspp = as.character(r1OG$Domspp),
-    `OG Vegtype` = as.character(r1OG$OG_Vegtype),
-    `Forest Type` = suppressWarnings(as.integer(r1OG$ForTyp)),
-    `Habitat Type Code` = as.character(r1OG$PV_CODE),
-    `PV Ref Code` = as.character(r1OG$PV_REF_CODE),
-    `OG Habitat Group` = as.character(r1OG[[habitat_col]]),
     `OG Forest Type Numeric` = round(suppressWarnings(as.numeric(r1OG$OG_Forest_Type_Numeric)), 2),
-    `Min TPA Meeting Age/DBH` = round(suppressWarnings(as.numeric(r1OG$minTPAlive)), 2),
+    `PV_CODE` = as.character(r1OG$PV_CODE),
+    `PV_REF_CODE` = as.character(r1OG$PV_REF_CODE),
+    `OG_HAB_TYPE` = as.character(r1OG[[habitat_col]]),
+    `Min TPA Meeting Age & DBH` = round(suppressWarnings(as.numeric(r1OG$minTPAlive)), 2),
     `Min Tree Age` = round(suppressWarnings(as.numeric(r1OG$minTreeAge)), 2),
     `Min Tree DBH` = round(suppressWarnings(as.numeric(r1OG$minDIAlive)), 2),
     `Min Live BA/Acre >= 5" DBH` = round(suppressWarnings(as.numeric(r1OG$minBAgt5ac)), 2),
-    `TPA Live` = round(suppressWarnings(as.numeric(r1OG$TPAliveOG)), 2),
-    `TPA Meeting Age/DBH` = round(suppressWarnings(as.numeric(r1OG$TPAlgold)), 2),
+    `TPA >=Min Tree DBH` = round(suppressWarnings(as.numeric(r1OG$TPAliveOG)), 2),
+    `TPA Meeting DBH & Age` = round(suppressWarnings(as.numeric(r1OG$TPAlgold)), 2),
     `Live BA/Acre >= 5" DBH` = round(suppressWarnings(as.numeric(r1OG$tba5)), 2),
-    `OG Large` = suppressWarnings(as.integer(r1OG$OGlarge)),
-    `OG Large Old` = suppressWarnings(as.integer(r1OG$OGlargeold)),
-    `OG BA` = suppressWarnings(as.integer(r1OG$OGba)),
-    `Is Old Growth?` = suppressWarnings(as.integer(r1OG$OFE)),
+    `TPA >= Min Tree DBH Criteria` = suppressWarnings(as.integer(r1OG$OGlarge)),
+    `TPA Meeting DBH & Age Criteria` = suppressWarnings(as.integer(r1OG$OGlargeold)),
+    `Stand BA Criteria` = suppressWarnings(as.integer(r1OG$OGba)),
+    `OLD_GROWTH` = suppressWarnings(as.integer(r1OG$OFE)),
     Comment = as.character(r1OG$OFE_comment),
+    `FIA Forest Type` = suppressWarnings(as.integer(r1OG$ForTyp)),
     stringsAsFactors = FALSE,
     check.names = FALSE
   )
