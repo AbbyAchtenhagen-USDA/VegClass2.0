@@ -1503,7 +1503,7 @@ main<- function(input = NULL,
     #Begin PARALLEL loop across case IDs for run title
     #===========================================================================
     allStandOutputs <- foreach::foreach(i = 1:length(cases[["CaseID"]]),
-                      .packages = c("vegClass2.0"," RSQLite", "DBI"),
+                      .packages = c("vegClass2.0","RSQLite", "DBI"),
                                         .export = foreach_exports,
                                         .options.snow = opts,
                                         .combine = 'c',
