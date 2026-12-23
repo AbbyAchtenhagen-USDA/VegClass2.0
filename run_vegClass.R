@@ -97,7 +97,7 @@ vol1DBH <- 0
 vol2DBH <- 4
 vol3DBH <- 9
 
-# Set the first cycle year to include in outputs.
+# Required. Set the first cycle year to include in outputs.
 startYear <- 2025
 
 # Inventory database and stand table (needed for region 1, R1_OG, or if MPSGcovTyp = 1. Not case sensitive).

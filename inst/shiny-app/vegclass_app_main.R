@@ -427,7 +427,7 @@ load_run_defaults <- function() {
     input_db = NULL,
     output_dir = NULL,
     output_csv_name = NULL,
-    runTitles = "10110_NG_10110",
+    runTitles = NULL,
     allRuns = FALSE,
     region = "1",
     MPSGcovTyp = "",
@@ -714,6 +714,50 @@ ui <- page_fillable(
 
   div(class = "custom-top-bar", "FVS Post-Processing - VegClass"),
 
+  tags$style(HTML("
+    .plot-options .shiny-input-container {
+      width: 100% !important;
+      max-width: none;
+    }
+    .plot-options .selectize-control {
+      width: 100%;
+    }
+    .plot-options .selectize-input {
+      min-height: 42px;
+      padding: 10px 12px;
+    }
+    .plot-options .selectize-dropdown-content {
+      max-height: min(480px, 55vh) !important;
+    }
+    .plot-options .selectize-dropdown .option {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .output-plot-toolbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+    }
+    .output-plot-toolbar p {
+      margin: 0;
+    }
+    #output_plot_card .card-body {
+      min-width: 0;
+    }
+    #output_plot_card #plot_status {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin-bottom: 0;
+    }
+    #output_plot_card #output_plot {
+      height: max(520px, calc(100vh - 310px)) !important;
+    }
+    #output_plot_card[data-full-screen='true'] #output_plot {
+      height: calc(100vh - 200px) !important;
+    }
+  ")),
+
   layout_sidebar(
     class = "p-3",
     border = FALSE,
@@ -859,6 +903,7 @@ ui <- page_fillable(
       ),
       conditionalPanel(
         condition = "input.main_tabs == 'plot_tab'",
+        class = "plot-options",
         h5("Plot Options"),
         uiOutput("plot_runtitle_ui"),
         selectInput(
@@ -1056,11 +1101,21 @@ ui <- page_fillable(
           title = tagList(icon("chart-column"), " 4. Plot Output"),
           value = "plot_tab",
           card(
+            id = "output_plot_card",
+            full_screen = TRUE,
             card_header("Output Plot Builder"),
-            downloadButton("download_output_plot", "Export Graph (HTML)", class = "btn btn-outline-primary btn-sm"),
-            p(class = "text-muted", "Download the currently displayed graph as an interactive HTML file."),
-            verbatimTextOutput("plot_status"),
-            plotlyOutput("output_plot", height = "520px")
+            card_body(
+              fill = FALSE,
+              div(
+                class = "output-plot-toolbar",
+                downloadButton("download_output_plot", "Export Graph (HTML)", class = "btn btn-outline-primary btn-sm"),
+                p(class = "text-muted", "Download the currently displayed graph as an interactive HTML file.")
+              ),
+              verbatimTextOutput("plot_status")
+            ),
+            card_body(
+              plotlyOutput("output_plot", width = "100%", height = "70vh")
+            )
           )
         )
       )
